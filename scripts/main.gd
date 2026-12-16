@@ -1,23 +1,50 @@
 extends Node2D
-# Тестовая комната, собирается кодом. Заглушки вместо спрайтов.
-# Мир: x 0..1600, пол на y=240.
+# Тестовая комната, собирается кодом. Тайлы 32x32 из assets/sprites/lab_tiles.png
+# (8 колонок x 4 строки, индекс = строка*8 + колонка). Если файла нет, рисуются цветные заглушки.
+# Мир: x 0..1600, y 0..288, пол сверху на y=256.
 
+const T := 32
 const WORLD_W := 1600
-const WORLD_H := 272
+const WORLD_H := 288
+const FLOOR_Y := 256
+const TILES_PATH := "res://assets/sprites/lab_tiles.png"
+const SOLID_TILE := 5
+const BG_TILES := [15, 16, 17]
+
+var _tiles: Texture2D
+var _solids: Array[Rect2] = []
 
 
 func _ready() -> void:
-	_box(Rect2(0, 240, WORLD_W, 32))          # пол
-	_box(Rect2(-16, 0, 16, WORLD_H))          # левая стена
-	_box(Rect2(WORLD_W, 0, 16, WORLD_H))      # правая стена
-	_box(Rect2(400, 170, 300, 12))            # платформа
-	_box(Rect2(800, 208, 48, 32))             # ступень 1
-	_box(Rect2(880, 176, 48, 64))             # ступень 2
+	if ResourceLoader.exists(TILES_PATH):
+		_tiles = load(TILES_PATH) as Texture2D
 
-	add_child(Ladder.create(Vector2(380, 240), 90))
+	_box(Rect2(0, FLOOR_Y, WORLD_W, T))        # пол
+	_box(Rect2(-T, 0, T, WORLD_H))             # левая стена
+	_box(Rect2(WORLD_W, 0, T, WORLD_H))        # правая стена
+	_box(Rect2(448, 160, 320, T))              # платформа (на неё лезть по лестнице)
+	_box(Rect2(896, 224, 64, T))               # ступень 1
+	_box(Rect2(960, 192, 64, 64))              # ступень 2
+
+	add_child(Ladder.create(Vector2(432, FLOOR_Y), 112))
+
+	# Двери: обычная (сама открывается), с ключ-картой, две красные (каждая — своим компьютером)
+	add_child(Door.plain(Vector2(1100, FLOOR_Y)))
+	add_child(Door.keycard(Vector2(1250, FLOOR_Y)))
+	add_child(Door.computer(Vector2(1400, FLOOR_Y), "red_1"))
+	add_child(Door.computer(Vector2(1500, FLOOR_Y), "red_2"))
+
+	# Компьютеры: id должен совпадать с id двери
+	add_child(Terminal.create(Vector2(300, FLOOR_Y), "red_1"))
+	add_child(Terminal.create(Vector2(1190, FLOOR_Y), "red_2"))
+
+	# Ключ-карта на платформе
+	add_child(Pickup.create(Vector2(720, 160), "keycard", "Ключ-карта"))
+
+	add_child(Hud.new())
 
 	var player := Player.new()
-	player.position = Vector2(60, 240)
+	player.position = Vector2(96, FLOOR_Y)
 	add_child(player)
 	player.camera.limit_left = 0
 	player.camera.limit_right = WORLD_W
@@ -26,6 +53,7 @@ func _ready() -> void:
 
 
 func _box(r: Rect2) -> void:
+	_solids.append(r)
 	var body := StaticBody2D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
@@ -35,9 +63,27 @@ func _box(r: Rect2) -> void:
 	rect.size = r.size
 	shape.shape = rect
 	body.add_child(shape)
-	var vis := ColorRect.new()
-	vis.color = Color(0.25, 0.25, 0.4)
-	vis.size = r.size
-	vis.position = -r.size / 2.0
-	body.add_child(vis)
 	add_child(body)
+
+
+func _draw() -> void:
+	if _tiles == null:
+		draw_rect(Rect2(0, 0, WORLD_W, WORLD_H), Color(0.1, 0.1, 0.18))
+		for r in _solids:
+			draw_rect(r, Color(0.25, 0.25, 0.4))
+		return
+	# фон
+	for cy in range(WORLD_H / T):
+		for cx in range(WORLD_W / T):
+			var idx: int = BG_TILES[(cx * 7 + cy * 13) % BG_TILES.size()]
+			_tile(idx, Vector2(cx * T, cy * T), Color(0.65, 0.65, 0.8))
+	# твёрдые блоки
+	for r in _solids:
+		for ty in range(int(r.size.y) / T):
+			for tx in range(int(r.size.x) / T):
+				_tile(SOLID_TILE, r.position + Vector2(tx * T, ty * T), Color.WHITE)
+
+
+func _tile(idx: int, pos: Vector2, tint: Color) -> void:
+	var src := Rect2((idx & 7) * T, (idx >> 3) * T, T, T)
+	draw_texture_rect_region(_tiles, Rect2(pos, Vector2(T, T)), src, tint)
