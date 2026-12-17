@@ -1,37 +1,43 @@
 class_name Door
 extends Area2D
 # Дверь. Позиция узла = левый нижний угол двери (низ на полу).
+# ВСЕ двери открываются клавишей W (вверх), когда герой стоит рядом.
 # Три вида (создавать через Door.plain / Door.keycard / Door.computer):
-#   plain    — обычная (row 0): сама открывается, когда герой подходит, и закрывается, когда он уходит.
-#   keycard  — с читалкой (row 2): открывается по E, если у героя есть нужная ключ-карта; потом остаётся открытой.
-#   computer — красная (row 1): открывается ТОЛЬКО компьютером (Terminal с тем же id); потом остаётся открытой.
-# Анимация 4 кадра из doors.png. Пока дверь не полностью открыта, она твёрдая; с кадра 2 проход свободен.
+#   plain    — обычная (row 0): открывается по W; закрывается, когда герой отходит.
+#   keycard  — с читалкой (row 2): по W, если у героя есть нужная ключ-карта; потом остаётся открытой.
+#   computer — красная (row 1): ТОЛЬКО через компьютер (Terminal с тем же id); потом остаётся открытой.
+# Анимация 4 кадра из doors.png. Дверь не тёрдая: герой проходит мимо/сквозь неё и закрытой.
 
 const DOORS_PATH := "res://assets/sprites/doors.png"
 const W := 64
 const H := 76
 const CELL_H := 80
 const OPEN_FPS := 8.0
+const SHOW_IDS := true     # показывать id над красными дверями (помогает сопоставлять с компьютерами)
 
 var row := 0
 var door_id := ""          # для компьютерных дверей: Terminal.target_id должен совпадать
 var key_id := ""           # для дверей с ключ-картой
-var auto_open := false     # обычная дверь
+var closes_behind := false # обычная дверь закрывается, когда герой отошёл
 var locked_text := "Заперто"
+var has_destination := false   # ведёт ли дверь в комнату
+var dest_pos := Vector2.ZERO   # куда попадёт герой (ноги, мировые координаты)
+var dest_limits := Rect2()     # границы камеры в той комнате
 
+var _pending_enter := false    # после открытия сразу войти
 var _permanent := false    # разблокирована навсегда
 var _target_open := false
 var _frame := 0.0
 var _inside := 0
+var _player: Player
 var _atlas: AtlasTexture
-var _block_shape: CollisionShape2D
 
 
 static func plain(bottom_left: Vector2) -> Door:
 	var d := Door.new()
 	d.position = bottom_left
 	d.row = 0
-	d.auto_open = true
+	d.closes_behind = true
 	return d
 
 
@@ -53,9 +59,18 @@ static func computer(bottom_left: Vector2, id: String) -> Door:
 	return d
 
 
+# Дверь ведёт в комнату: W на открытой (или сразу после открытия) двери переносит героя в dest_pos
+# с затемнением и меняет границы камеры на limits. Комнаты лежат в том же мире в другом месте (без загрузки сцен).
+func leads_to(pos: Vector2, limits: Rect2) -> Door:
+	has_destination = true
+	dest_pos = pos
+	dest_limits = limits
+	return self
+
+
 func _ready() -> void:
 	collision_layer = 8   # видна датчику взаимодействия героя
-	collision_mask = 2    # видит героя (для автооткрытия)
+	collision_mask = 2    # видит героя
 	add_to_group("interactable")
 	add_to_group("doors")
 	body_entered.connect(_on_body_entered)
@@ -69,17 +84,8 @@ func _ready() -> void:
 	zone.position = Vector2(W / 2.0, -H / 2.0)
 	add_child(zone)
 
-	# твёрдое тело (мешает пройти, пока дверь закрыта)
-	var block := StaticBody2D.new()
-	block.collision_layer = 1
-	block.collision_mask = 0
-	_block_shape = CollisionShape2D.new()
-	var br := RectangleShape2D.new()
-	br.size = Vector2(40, H)
-	_block_shape.shape = br
-	_block_shape.position = Vector2(W / 2.0, -H / 2.0)
-	block.add_child(_block_shape)
-	add_child(block)
+	# Дверь НЕ твёрдая (решение автора): герой ходит мимо/сквозь неё, даже закрытой.
+	# Состояние «открыта/закрыта» нужно для анимации и будущих входов в комнаты.
 
 	if ResourceLoader.exists(DOORS_PATH):
 		_atlas = AtlasTexture.new()
@@ -92,7 +98,11 @@ func _ready() -> void:
 		add_child(s)
 
 
-# Вызывается компьютером (Terminal) или картой
+func _is_open_or_opening() -> bool:
+	return _target_open
+
+
+# Вызывается компьютером (Terminal) или при успешной попытке открыть
 func unlock_and_open() -> void:
 	if _permanent:
 		return
@@ -101,36 +111,56 @@ func unlock_and_open() -> void:
 	get_tree().call_group("hud", "show_message", "Дверь открыта")
 
 
-func get_prompt(player: Player) -> String:
-	if auto_open or _permanent:
-		return ""
-	if key_id != "" and player.has_item(key_id):
-		return "E — приложить карту"
-	return "E — осмотреть дверь"
-
-
-func interact(player: Player) -> void:
-	if auto_open or _permanent:
+func _try_open(player: Player) -> void:
+	if _target_open:
+		if has_destination and _frame >= 3.0:
+			_enter(player)
 		return
-	if key_id != "" and player.has_item(key_id):
+	if row == 0:
+		_target_open = true
+		_pending_enter = has_destination
+	elif key_id != "" and player.has_item(key_id):
 		unlock_and_open()
+		_pending_enter = has_destination
 	else:
 		get_tree().call_group("hud", "show_message", locked_text)
 
 
-func _on_body_entered(_body: Node2D) -> void:
+func get_prompt(player: Player) -> String:
+	if _target_open:
+		return "W — войти" if has_destination else ""
+	if key_id != "" and player.has_item(key_id):
+		return "W — приложить карту"
+	if row == 0:
+		return "W — открыть"
+	return "W — осмотреть дверь"
+
+
+func interact(player: Player) -> void:  # клавиша E тоже работает
+	_try_open(player)
+
+
+func _on_body_entered(body: Node2D) -> void:
 	_inside += 1
-	if auto_open:
-		_target_open = true
+	_player = body as Player
 
 
 func _on_body_exited(_body: Node2D) -> void:
 	_inside -= 1
-	if auto_open and _inside <= 0:
-		_target_open = false
+	if _inside <= 0:
+		_pending_enter = false
+		_player = null
+		if closes_behind and not _permanent:
+			_target_open = false
 
 
 func _process(delta: float) -> void:
+	if _player != null and Input.is_action_just_pressed("move_up"):
+		_try_open(_player)
+
+	if _pending_enter and _frame >= 3.0 and _player != null:
+		_enter(_player)
+
 	var target := 3.0 if _target_open else 0.0
 	if is_equal_approx(_frame, target):
 		return
@@ -139,9 +169,26 @@ func _process(delta: float) -> void:
 		_atlas.region = Rect2(clampi(int(_frame), 0, 3) * W, row * CELL_H, W, CELL_H)
 	else:
 		queue_redraw()
-	_block_shape.set_deferred("disabled", _frame >= 2.0)
+
+
+func _enter(player: Player) -> void:
+	_pending_enter = false
+	get_tree().call_group("hud", "transition", _teleport.bind(player))
+
+
+func _teleport(player: Player) -> void:
+	player.global_position = dest_pos
+	player.velocity = Vector2.ZERO
+	var cam := player.camera
+	cam.limit_left = int(dest_limits.position.x)
+	cam.limit_top = int(dest_limits.position.y)
+	cam.limit_right = int(dest_limits.end.x)
+	cam.limit_bottom = int(dest_limits.end.y)
+	cam.reset_smoothing()
 
 
 func _draw() -> void:
 	if _atlas == null and _frame < 2.0:
 		draw_rect(Rect2(0, -H, W, H), Color(0.3, 0.35, 0.5))
+	if SHOW_IDS and door_id != "":
+		draw_string(ThemeDB.fallback_font, Vector2(20, -H - 3), door_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 0.9, 0.3))

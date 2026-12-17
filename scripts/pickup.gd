@@ -52,7 +52,7 @@ func _ready() -> void:
 
 
 func get_prompt(_player: Player) -> String:
-	return "E — взять: " + item_name
+	return "F — взять: " + item_name
 
 
 func interact(player: Player) -> void:

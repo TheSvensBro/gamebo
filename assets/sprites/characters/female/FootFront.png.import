@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cvlh4r48s1pgm"
-path="res://.godot/imported/hero_girl.png-fc211a102312f4bbd6de7c671616b042.ctex"
+uid="uid://0crj86edmif3"
+path="res://.godot/imported/FootFront.png-bfd59b144aea0a7f3f26f84b2f66b25d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/hero_girl.png"
-dest_files=["res://.godot/imported/hero_girl.png-fc211a102312f4bbd6de7c671616b042.ctex"]
+source_file="res://assets/sprites/characters/female/FootFront.png"
+dest_files=["res://.godot/imported/FootFront.png-bfd59b144aea0a7f3f26f84b2f66b25d.ctex"]
 
 [params]
 

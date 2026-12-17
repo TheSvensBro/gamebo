@@ -1,30 +1,29 @@
 class_name Player
 extends CharacterBody2D
 # Герой. Ноги = точка (0,0). Tab переключает героя: boy / girl.
-# Спрайты: листы 80x80 на кадр. Строки: 0 idle(4), 1 walk(8), 2 прыжок(5), 3 лазание(4).
-# Если PNG-файла нет, рисуется цветной прямоугольник-заглушка.
+# Оба героя рисуются костной системой (BaseCharacter): boy -> appearance "male", girl -> "female".
 # Способности героев добавлять сюда.
 
 const SPEED := 120.0
-const JUMP_VELOCITY := -330.0
+const JUMP_VELOCITY := -350.0
 const CLIMB_SPEED := 70.0
 const GRAVITY := 900.0
-const CELL := 80
-const HERO_COLORS := {"boy": Color(0.3, 0.55, 1.0), "girl": Color(1.0, 0.45, 0.6)}
-const SHEETS := {
-	"boy": "res://assets/sprites/hero_boy.png",
-	"girl": "res://assets/sprites/hero_girl.png",
-}
+const HERO_APPEARANCE := {"boy": "male", "girl": "female"}
+const RIG_SCENE := "res://scenes/BaseCharacter.tscn"
 
 var hero: String = "boy"
 var facing: float = 1.0
 var on_ladder := false
 var camera: Camera2D
-var sprite: AnimatedSprite2D
 var _sensor: Area2D
-var _frames := {}
 var inventory: Array[String] = []
 var _interact_sensor: Area2D
+var _rig: BaseCharacter  # костный персонаж (общий для boy/girl, меняется appearance)
+var weapon: String = ""  # "" = без оружия
+var weapon_name: String = ""
+var _shot_count := 0
+var _outfits := {}  # костюм каждого героя, чтобы при Tab не терять
+const MUZZLE_OFFSET := Vector2(14.0, -40.0)
 
 
 func _ready() -> void:
@@ -62,16 +61,11 @@ func _ready() -> void:
 	_interact_sensor.add_child(interact_shape)
 	add_child(_interact_sensor)
 
-	for h in SHEETS:
-		var path: String = SHEETS[h]
-		if ResourceLoader.exists(path):
-			_frames[h] = _make_frames(load(path) as Texture2D)
-	if _frames.has(hero):
-		sprite = AnimatedSprite2D.new()
-		sprite.position = Vector2(0, -38)  # низ ячейки 80x80 (ноги на y=78) = точка (0,0)
-		sprite.sprite_frames = _frames[hero]
-		add_child(sprite)
-		sprite.play(&"idle")
+	_rig = (load(RIG_SCENE) as PackedScene).instantiate()
+	_rig.is_player = false
+	_rig.visual_only = true
+	_rig.appearance = HERO_APPEARANCE[hero]
+	add_child(_rig)
 
 	camera = Camera2D.new()
 	camera.position = Vector2(0, -36)
@@ -80,36 +74,19 @@ func _ready() -> void:
 	add_child(camera)
 
 
-func _make_frames(tex: Texture2D) -> SpriteFrames:
-	var sf := SpriteFrames.new()
-	sf.remove_animation(&"default")
-	_add_anim(sf, tex, &"idle", 0, 0, 4, 5.0, true)
-	_add_anim(sf, tex, &"walk", 1, 0, 8, 12.0, true)
-	_add_anim(sf, tex, &"jump_up", 2, 1, 1, 1.0, false)
-	_add_anim(sf, tex, &"jump_peak", 2, 2, 1, 1.0, false)
-	_add_anim(sf, tex, &"fall", 2, 3, 1, 1.0, false)
-	_add_anim(sf, tex, &"climb", 3, 0, 4, 8.0, true)
-	return sf
-
-
-func _add_anim(sf: SpriteFrames, tex: Texture2D, anim: StringName, row: int, col0: int, count: int, fps: float, loop: bool) -> void:
-	sf.add_animation(anim)
-	sf.set_animation_speed(anim, fps)
-	sf.set_animation_loop(anim, loop)
-	for i in count:
-		var at := AtlasTexture.new()
-		at.atlas = tex
-		at.region = Rect2((col0 + i) * CELL, row * CELL, CELL, CELL)
-		sf.add_frame(anim, at)
-
-
 func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("switch_character"):
+		_outfits[hero] = _rig.outfit
 		hero = "girl" if hero == "boy" else "boy"
-		if sprite != null and _frames.has(hero):
-			sprite.sprite_frames = _frames[hero]
-			sprite.play(&"idle")
-		queue_redraw()
+		_rig.set_appearance(HERO_APPEARANCE[hero])
+		_rig.set_outfit(_outfits.get(hero, ""))
+
+	if Input.is_action_just_pressed("costume"):
+		_rig.toggle_outfit()
+	if Input.is_action_just_pressed("attack") and is_on_floor():
+		_rig.play(&"attack_punch")
+	if weapon != "" and Input.is_action_just_pressed("shoot"):
+		_shoot()
 
 	var target: Node = null
 	for a in _interact_sensor.get_overlapping_areas():
@@ -121,6 +98,7 @@ func _physics_process(delta: float) -> void:
 		prompt = target.call("get_prompt", self)
 		if Input.is_action_just_pressed("interact"):
 			target.call("interact", self)
+			_rig.play(&"pickup")
 	get_tree().call_group("hud", "set_prompt", prompt)
 
 	var dir := Input.get_axis("move_left", "move_right")
@@ -153,46 +131,38 @@ func _physics_process(delta: float) -> void:
 
 	if dir != 0.0 and signf(dir) != facing:
 		facing = signf(dir)
-		queue_redraw()
 	_update_anim()
 
 
 func _update_anim() -> void:
-	if sprite == null:
-		return
-	var anim: StringName = &"idle"
-	if on_ladder:
-		anim = &"climb"
-	elif not is_on_floor():
-		if velocity.y < -60.0:
-			anim = &"jump_up"
-		elif velocity.y > 60.0:
-			anim = &"fall"
-		else:
-			anim = &"jump_peak"
-	elif absf(velocity.x) > 5.0:
-		anim = &"walk"
-	if sprite.animation != anim:
-		sprite.play(anim)
-	if anim == &"climb":
-		if absf(velocity.x) + absf(velocity.y) < 1.0:
-			sprite.pause()
-		elif not sprite.is_playing():
-			sprite.play(anim)
-		sprite.flip_h = false
-	else:
-		sprite.flip_h = facing < 0.0
-
-
-func _draw() -> void:
-	if sprite != null:
-		return
-	draw_rect(Rect2(-7, -60, 14, 60), HERO_COLORS[hero])
-	draw_rect(Rect2(facing * 4.0 - 1.0, -54, 3, 3), Color.WHITE)
+	var rig_anim: StringName = &"idle"
+	if not on_ladder and not is_on_floor():
+		rig_anim = &"jump"
+	elif not on_ladder and absf(velocity.x) > 5.0:
+		rig_anim = &"run"
+	_rig.show_state(facing, rig_anim)
 
 
 func has_item(id: String) -> bool:
 	return inventory.has(id)
+
+
+func equip_weapon(id: String, name_: String) -> void:
+	weapon = id
+	weapon_name = name_
+	_rig.equip_weapon(id)
+	get_tree().call_group("crosshair", "show_crosshair")
+
+
+func _shoot() -> void:
+	_shot_count += 1
+	var is_homing: bool = _shot_count % 5 == 0
+	var muzzle := global_position + Vector2(facing * MUZZLE_OFFSET.x, MUZZLE_OFFSET.y)
+	var aim := get_global_mouse_position() - muzzle
+	if aim.length() < 1.0:
+		aim = Vector2(facing, 0.0)
+	var b := Bullet.create(muzzle, aim.normalized(), is_homing)
+	get_parent().add_child(b)
 
 
 func add_item(id: String) -> void:

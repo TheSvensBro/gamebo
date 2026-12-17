@@ -1,0 +1,77 @@
+{
+ "canvas": [
+  74,
+  139
+ ],
+ "height": 128,
+ "feet": [
+  43,
+  133
+ ],
+ "pivots": {
+  "Hips": [
+   43,
+   68
+  ],
+  "Torso": [
+   43,
+   61
+  ],
+  "Head": [
+   42,
+   33
+  ],
+  "HairBack": [
+   32,
+   13
+  ],
+  "UpperArmFront": [
+   34,
+   39
+  ],
+  "ForearmFront": [
+   29,
+   58
+  ],
+  "HandFront": [
+   28,
+   72
+  ],
+  "UpperArmBack": [
+   54,
+   53
+  ],
+  "ForearmBack": [
+   54,
+   61
+  ],
+  "HandBack": [
+   58,
+   70
+  ],
+  "ThighFront": [
+   39,
+   70
+  ],
+  "ShinFront": [
+   33,
+   96
+  ],
+  "FootFront": [
+   27,
+   121
+  ],
+  "ThighBack": [
+   48,
+   71
+  ],
+  "ShinBack": [
+   49,
+   96
+  ],
+  "FootBack": [
+   50,
+   121
+  ]
+ }
+}

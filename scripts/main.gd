@@ -11,8 +11,15 @@ const TILES_PATH := "res://assets/sprites/lab_tiles.png"
 const SOLID_TILE := 5
 const BG_TILES := [15, 16, 17]
 
+# Комната за первой дверью (лежит в том же мире ниже карты, камера её не видит снаружи)
+const WORLD_RECT := Rect2(0, 0, WORLD_W, WORLD_H)
+const ROOM_RECT := Rect2(0, 400, 480, 288)
+const ROOM_FLOOR_Y := 656
+const ROOM_DOOR_X := 60
+
 var _tiles: Texture2D
 var _solids: Array[Rect2] = []
+var _bg_rects: Array[Rect2] = []
 
 
 func _ready() -> void:
@@ -29,7 +36,7 @@ func _ready() -> void:
 	add_child(Ladder.create(Vector2(432, FLOOR_Y), 112))
 
 	# Двери: обычная (сама открывается), с ключ-картой, две красные (каждая — своим компьютером)
-	add_child(Door.plain(Vector2(1100, FLOOR_Y)))
+	add_child(Door.plain(Vector2(1100, FLOOR_Y)).leads_to(Vector2(ROOM_DOOR_X + 32, ROOM_FLOOR_Y), ROOM_RECT))
 	add_child(Door.keycard(Vector2(1250, FLOOR_Y)))
 	add_child(Door.computer(Vector2(1400, FLOOR_Y), "red_1"))
 	add_child(Door.computer(Vector2(1500, FLOOR_Y), "red_2"))
@@ -41,7 +48,12 @@ func _ready() -> void:
 	# Ключ-карта на платформе
 	add_child(Pickup.create(Vector2(720, 160), "keycard", "Ключ-карта"))
 
+	# Оружие на полу
+	add_child(WeaponPickup.create(Vector2(300, FLOOR_Y), "cyber_pistol", "Нейробластер «Vector»"))
+
 	add_child(Hud.new())
+	add_child(Crosshair.new())
+	_build_room()
 
 	var player := Player.new()
 	player.position = Vector2(96, FLOOR_Y)
@@ -50,6 +62,18 @@ func _ready() -> void:
 	player.camera.limit_right = WORLD_W
 	player.camera.limit_top = 0
 	player.camera.limit_bottom = WORLD_H
+
+
+func _build_room() -> void:
+	_bg_rects.append(WORLD_RECT)
+	_bg_rects.append(ROOM_RECT)
+	_box(Rect2(0, ROOM_FLOOR_Y, ROOM_RECT.size.x, T))                      # пол
+	_box(Rect2(-T, ROOM_RECT.position.y, T, ROOM_RECT.size.y))             # левая стена
+	_box(Rect2(ROOM_RECT.size.x, ROOM_RECT.position.y, T, ROOM_RECT.size.y))  # правая стена
+	# Дверь обратно в мир (перед первой дверью: x 1100 + половина ширины)
+	add_child(Door.plain(Vector2(ROOM_DOOR_X, ROOM_FLOOR_Y)).leads_to(Vector2(1132, FLOOR_Y), WORLD_RECT))
+	# Что-то внутри комнаты
+	add_child(Pickup.create(Vector2(300, ROOM_FLOOR_Y), "medkit", "Аптечка"))
 
 
 func _box(r: Rect2) -> void:
@@ -68,15 +92,17 @@ func _box(r: Rect2) -> void:
 
 func _draw() -> void:
 	if _tiles == null:
-		draw_rect(Rect2(0, 0, WORLD_W, WORLD_H), Color(0.1, 0.1, 0.18))
+		for br in _bg_rects:
+			draw_rect(br, Color(0.1, 0.1, 0.18))
 		for r in _solids:
 			draw_rect(r, Color(0.25, 0.25, 0.4))
 		return
 	# фон
-	for cy in range(WORLD_H / T):
-		for cx in range(WORLD_W / T):
-			var idx: int = BG_TILES[(cx * 7 + cy * 13) % BG_TILES.size()]
-			_tile(idx, Vector2(cx * T, cy * T), Color(0.65, 0.65, 0.8))
+	for br in _bg_rects:
+		for cy in range(int(br.size.y) / T):
+			for cx in range(int(br.size.x) / T):
+				var idx: int = BG_TILES[(cx * 7 + cy * 13) % BG_TILES.size()]
+				_tile(idx, br.position + Vector2(cx * T, cy * T), Color(0.65, 0.65, 0.8))
 	# твёрдые блоки
 	for r in _solids:
 		for ty in range(int(r.size.y) / T):

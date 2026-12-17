@@ -7,12 +7,32 @@ extends CanvasLayer
 var _prompt: Label
 var _msg: Label
 var _msg_time := 0.0
+var _fade: ColorRect
+var _busy := false
 
 
 func _ready() -> void:
 	add_to_group("hud")
 	_prompt = _make_label(244.0)
 	_msg = _make_label(24.0)
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.size = Vector2(480, 270)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_fade)
+
+
+# Затемнение → выполнить action (например, телепорт в комнату) → плавное появление.
+# Вызывать: get_tree().call_group("hud", "transition", callable)
+func transition(action: Callable) -> void:
+	if _busy:
+		return
+	_busy = true
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.18)
+	tw.tween_callback(action)
+	tw.tween_property(_fade, "color:a", 0.0, 0.18)
+	tw.tween_callback(func() -> void: _busy = false)
 
 
 func _make_label(y: float) -> Label:

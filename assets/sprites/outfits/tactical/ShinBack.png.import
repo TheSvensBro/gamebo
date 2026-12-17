@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dauining4o4fq"
-path="res://.godot/imported/hero_boy.png-cfa6ad6bdf89c3dd8fd8e61e98d4d96c.ctex"
+uid="uid://drsaxvmf2vw2f"
+path="res://.godot/imported/ShinBack.png-8501c929c42027d46ca5634703b6cd50.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/hero_boy.png"
-dest_files=["res://.godot/imported/hero_boy.png-cfa6ad6bdf89c3dd8fd8e61e98d4d96c.ctex"]
+source_file="res://assets/sprites/outfits/tactical/ShinBack.png"
+dest_files=["res://.godot/imported/ShinBack.png-8501c929c42027d46ca5634703b6cd50.ctex"]
 
 [params]
 
