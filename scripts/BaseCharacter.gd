@@ -56,6 +56,8 @@ var _action: StringName = &""
 
 
 func _ready() -> void:
+	texture_filter = TEXTURE_FILTER_LINEAR  # сглаживание — без «зерна» на спрайтах героя
+	add_to_group("smooth")  # управляется настройкой «Сглаживание» (ESC)
 	collision_layer = 2 if is_player else 0
 	collision_mask = 1
 	for part in AnimationLibraryBuilder.BONE_PATHS:
@@ -126,6 +128,8 @@ func _update_weapon() -> void:
 		return
 	var path := "res://assets/sprites/weapons/" + weapon + ".png"
 	_weapon_sprite.texture = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	# картинки оружия приходят большими (~1500px), масштаб под рост персонажа — подобран под cyber_pistol.png, не стирать при слиянии/обновлении проекта
+	_weapon_sprite.scale = Vector2.ONE * 0.055
 	_weapon_placeholder.position = grip["offset"]
 	_weapon_placeholder.rotation_degrees = grip["rotation_deg"]
 	_weapon_placeholder.visible = _weapon_sprite.texture == null

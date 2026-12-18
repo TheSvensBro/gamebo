@@ -48,20 +48,31 @@ func _ready() -> void:
 	# Ключ-карта на платформе
 	add_child(Pickup.create(Vector2(720, 160), "keycard", "Ключ-карта"))
 
-	# Оружие на полу
+	# Оружие на полу (три пистолета: у старта, у девушки на платформе, в комнате)
 	add_child(WeaponPickup.create(Vector2(300, FLOOR_Y), "cyber_pistol", "Нейробластер «Vector»"))
+	add_child(WeaponPickup.create(Vector2(600, 160), "cyber_pistol", "Нейробластер «Vector»"))
 
 	add_child(Hud.new())
 	add_child(Crosshair.new())
+	add_child(SettingsMenu.new())  # настройки по ESC (первая: субтитр / облачко)
 	_build_room()
 
-	var player := Player.new()
-	player.position = Vector2(96, FLOOR_Y)
-	add_child(player)
-	player.camera.limit_left = 0
-	player.camera.limit_right = WORLD_W
-	player.camera.limit_top = 0
-	player.camera.limit_bottom = WORLD_H
+	# Два героя в РАЗНЫХ местах мира (как в GTA): переключение по Tab — hero_switch.gd
+	var boy := Player.new()
+	boy.hero = "boy"
+	boy.position = Vector2(96, FLOOR_Y)
+	add_child(boy)
+	var girl := Player.new()
+	girl.hero = "girl"
+	girl.position = Vector2(720, 160)  # на платформе
+	add_child(girl)
+
+	boy.zone_limits = WORLD_RECT
+	girl.zone_limits = WORLD_RECT
+	var switch := HeroSwitch.new()
+	switch.setup([boy, girl])
+	add_child(switch)
+	get_tree().call_group("hud", "show_message", "Tab — переключить героя (удерживай — выбор) · ESC — настройки")
 
 
 func _build_room() -> void:
@@ -74,6 +85,7 @@ func _build_room() -> void:
 	add_child(Door.plain(Vector2(ROOM_DOOR_X, ROOM_FLOOR_Y)).leads_to(Vector2(1132, FLOOR_Y), WORLD_RECT))
 	# Что-то внутри комнаты
 	add_child(Pickup.create(Vector2(300, ROOM_FLOOR_Y), "medkit", "Аптечка"))
+	add_child(WeaponPickup.create(Vector2(400, ROOM_FLOOR_Y), "cyber_pistol", "Нейробластер «Vector»"))
 
 
 func _box(r: Rect2) -> void:

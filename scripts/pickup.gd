@@ -27,7 +27,23 @@ static func create(bottom_center: Vector2, id: String, display_name: String) -> 
 	return p
 
 
+var _t := 0.0      # время для плавного покачивания
+var _base := Vector2.ZERO
+var _glow: GradientTexture2D  # мягкое размытое сияние (радиальный градиент)
+
+# цвет сияния под каждый предмет
+const GLOW_COLORS := {
+	"keycard": Color(1.0, 0.85, 0.3),
+	"medkit": Color(1.0, 0.35, 0.4),
+}
+
+
 func _ready() -> void:
+	_base = position
+	_t = randf_range(0.0, TAU)  # разная фаза — предметы качаются не синхронно
+	_glow = _make_glow(GLOW_COLORS.get(item_id, Color(1.0, 0.85, 0.45)))
+	texture_filter = TEXTURE_FILTER_LINEAR  # гладкая графика объектов (без «пикселей»)
+	add_to_group("smooth")
 	collision_layer = 8
 	collision_mask = 0
 	add_to_group("interactable")
@@ -51,6 +67,28 @@ func _ready() -> void:
 		_has_sprite = true
 
 
+func _make_glow(c: Color) -> GradientTexture2D:
+	# радиальный градиент — сияние ровное и размытое, без круглых краёв
+	var tex := GradientTexture2D.new()
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(c.r, c.g, c.b, 0.32), Color(c.r, c.g, c.b, 0.0)])
+	g.offsets = PackedFloat32Array([0.0, 1.0])
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 96
+	tex.height = 96
+	return tex
+
+
+func _process(delta: float) -> void:
+	# предмет ПАРИТ над землёй и плавно качается
+	_t += delta
+	position = _base + Vector2(sin(_t * 1.3) * 1.5, sin(_t * 2.0) * 2.0 - 3.0)
+	queue_redraw()  # подсветка пульсирует
+
+
 func get_prompt(_player: Player) -> String:
 	return "F — взять: " + item_name
 
@@ -62,6 +100,9 @@ func interact(player: Player) -> void:
 
 
 func _draw() -> void:
+	# мягкое сияние в цвет предмета — ТОЛЬКО на лёгкой сложности (настройка «Сложность»)
+	if Settings.glow_items() and _glow != null:
+		draw_texture_rect(_glow, Rect2(-20, -30, 40, 40), false, Color(1, 1, 1, 0.75 + 0.25 * sin(_t * 2.0)))
 	if _has_sprite:
 		return
 	draw_rect(Rect2(-6, -10, 12, 8), Color(0.2, 0.2, 0.3))

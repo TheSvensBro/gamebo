@@ -9,10 +9,12 @@ func _ready() -> void:
 	_add(&"move_down", [KEY_S, KEY_DOWN])
 	_add(&"jump", [KEY_SPACE])
 	_add(&"switch_character", [KEY_TAB])
+	_add(&"menu", [KEY_ESCAPE])  # настройки игры
 	_add(&"interact", [KEY_F])
 	_add(&"attack", [KEY_J])
 	_add(&"costume", [KEY_R])
 	_add_mouse(&"shoot", MOUSE_BUTTON_LEFT)
+	_add_mouse(&"wheel_confirm", MOUSE_BUTTON_LEFT)  # ЛКМ в «колесе» героев = подтвердить выбор
 
 
 func _add(action: StringName, keys: Array) -> void:

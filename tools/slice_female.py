@@ -52,8 +52,9 @@ def run(src, out, dy):
         cut.save(out / f"{part}.png")
     return size
 
-size = run("female_base.png", SPR/"characters"/"female", 0)
-run("female_tactical.png", SPR/"outfits"/"tactical", -22)   # подошвы ботинок ниже босых ног
-rig = {"canvas": size, "height": 128, "feet": pt(FEET), "pivots": {k: pt(v) for k, v in PIVOT.items()}}
-(SPR/"characters"/"female"/"rig.json").write_text(json.dumps(rig, indent=1))
-print("OK", size)
+if __name__ == "__main__":
+    size = run("female_base.png", SPR/"characters"/"female", 0)
+    run("female_tactical.png", SPR/"outfits"/"tactical", -22)   # подошвы ботинок ниже босых ног
+    rig = {"canvas": size, "height": 128, "feet": pt(FEET), "pivots": {k: pt(v) for k, v in PIVOT.items()}}
+    (SPR/"characters"/"female"/"rig.json").write_text(json.dumps(rig, indent=1))
+    print("OK", size)

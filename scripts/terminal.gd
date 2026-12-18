@@ -33,6 +33,8 @@ static func create(bottom_center: Vector2, id: String, terminal_style: int = 0) 
 
 
 func _ready() -> void:
+	texture_filter = TEXTURE_FILTER_LINEAR  # гладкая графика объектов (без «пикселей»)
+	add_to_group("smooth")
 	collision_layer = 8
 	collision_mask = 0
 	add_to_group("interactable")

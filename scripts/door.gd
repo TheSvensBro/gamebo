@@ -29,7 +29,6 @@ var _permanent := false    # разблокирована навсегда
 var _target_open := false
 var _frame := 0.0
 var _inside := 0
-var _player: Player
 var _atlas: AtlasTexture
 
 
@@ -69,6 +68,8 @@ func leads_to(pos: Vector2, limits: Rect2) -> Door:
 
 
 func _ready() -> void:
+	texture_filter = TEXTURE_FILTER_LINEAR  # гладкая графика объектов (без «пикселей»)
+	add_to_group("smooth")
 	collision_layer = 8   # видна датчику взаимодействия героя
 	collision_mask = 2    # видит героя
 	add_to_group("interactable")
@@ -112,6 +113,8 @@ func unlock_and_open() -> void:
 
 
 func _try_open(player: Player) -> void:
+	if not player.active:  # клавишей W двери открывает только активный герой
+		return
 	if _target_open:
 		if has_destination and _frame >= 3.0:
 			_enter(player)
@@ -140,26 +143,49 @@ func interact(player: Player) -> void:  # клавиша E тоже работа
 	_try_open(player)
 
 
-func _on_body_entered(body: Node2D) -> void:
+func _on_body_entered(_body: Node2D) -> void:
 	_inside += 1
-	_player = body as Player
 
 
 func _on_body_exited(_body: Node2D) -> void:
 	_inside -= 1
 	if _inside <= 0:
 		_pending_enter = false
-		_player = null
 		if closes_behind and not _permanent:
 			_target_open = false
 
 
-func _process(delta: float) -> void:
-	if _player != null and Input.is_action_just_pressed("move_up"):
-		_try_open(_player)
+func _find_active_player() -> Player:
+	# только АКТИВНЫЙ герой открывает/заходит по W (иначе экран мерцает от переходов)
+	for b in get_overlapping_bodies():
+		if b is Player and b.active:
+			return b
+	return null
 
-	if _pending_enter and _frame >= 3.0 and _player != null:
-		_enter(_player)
+
+func _find_inactive_player() -> Player:
+	for b in get_overlapping_bodies():
+		if b is Player and not b.active:
+			return b
+	return null
+
+
+func _process(delta: float) -> void:
+	var p := _find_active_player()
+	if p != null and Input.is_action_just_pressed("move_up"):
+		_try_open(p)
+
+	if _pending_enter and _frame >= 3.0 and p != null:
+		_enter(p)
+
+	# неактивный герой сам ходит в двери (молча, без мерцания экрана)
+	if has_destination:
+		var np := _find_inactive_player()
+		if np != null and np.teleport_cooldown <= 0.0:
+			if not _target_open:
+				_target_open = true  # открывает, идя сквозь
+			elif _frame >= 3.0:
+				_enter(np)
 
 	var target := 3.0 if _target_open else 0.0
 	if is_equal_approx(_frame, target):
@@ -172,13 +198,23 @@ func _process(delta: float) -> void:
 
 
 func _enter(player: Player) -> void:
+	if player.teleport_cooldown > 0.0:
+		return
 	_pending_enter = false
-	get_tree().call_group("hud", "transition", _teleport.bind(player))
+	if player.active:
+		get_tree().call_group("hud", "transition", _teleport.bind(player))
+	else:
+		_teleport(player)  # неактивный ходит в двери МОЛЧА — без мерцания экрана
 
 
 func _teleport(player: Player) -> void:
 	player.global_position = dest_pos
 	player.velocity = Vector2.ZERO
+	player.zone_limits = dest_limits  # чтобы переключение героев знало зону
+	player.teleport_cooldown = 2.5    # защита от «пинг-понга» между дверями
+	player.set_home(dest_pos)         # ИИ живёт у нового места
+	if not player.active:
+		return  # неактивного переносим молча: камеру не трогаем
 	var cam := player.camera
 	cam.limit_left = int(dest_limits.position.x)
 	cam.limit_top = int(dest_limits.position.y)

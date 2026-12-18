@@ -1,7 +1,8 @@
 class_name Player
 extends CharacterBody2D
-# Герой. Ноги = точка (0,0). Tab переключает героя: boy / girl.
-# Оба героя рисуются костной системой (BaseCharacter): boy -> appearance "male", girl -> "female".
+# Герой. Ноги = точка (0,0). Узел закреплён за героем (boy ИЛИ girl).
+# Герои рисуются костной системой (BaseCharacter): boy -> appearance "male", girl -> "female".
+# Переключение между героями (в РАЗНЫХ местах мира) — hero_switch.gd (Tab).
 # Способности героев добавлять сюда.
 
 const SPEED := 120.0
@@ -11,10 +12,55 @@ const GRAVITY := 900.0
 const HERO_APPEARANCE := {"boy": "male", "girl": "female"}
 const RIG_SCENE := "res://scenes/BaseCharacter.tscn"
 
+const COL_BOY := Color(0.45, 0.7, 1.0)   # имя и реплики парня — голубые
+const COL_GIRL := Color(1.0, 0.55, 0.75)  # имя и реплики девушки — розовые
+
+# ---------- РЕПЛИКИ ПРИ ПОПАДАНИИ (ОТРЕДАКТИРОВАНЫ И УТВЕРЖДЕНО АВТОРОМ) ----------
+# Жёстко и вульгарно (авторская редакция). Форматы: A = возмущение → ответ;
+# B = возмущение → ответ → ответ; C = просто возмущение.
+# Первая реплика — возмущение попавшего, дальше — ответы второго героя (по очереди).
+const BARKS_ON_BOY := [
+	["Блять, ты куда стреляешь?! :angry:", "Нехер жопой перед дулом вертеть, герой! :smirk:"],
+	["Ну капец, следи за огнём! :huff:", "Слежу — ты просто часто попадаешься! :wink:"],
+	["Чёрт возьми, аккуратнее! :angry:", "А ты не прыгай перед стволом! :eyeroll:"],
+	["Ты охренела, а?! :shocked:", "Остынь — с тобой всё в порядке! :calm:"],
+	["Ё-моё, ты что, слепая?! :enraged:", "Не дёргайся, а то следующая точно в башку прилетит! :devil:"],
+	["Какого хера ты мне в бочину палишь?! :enraged:", "Промахнулась — бывает, не ной! :unamused:"],
+	["Бля, ты меня за мишень держишь?! :angry:", "Держу — и пока промахиваюсь! :smirk:", 'Так и запишем: "пока"! :suspicious:'],
+	["Пиздец, осторожнее! :scared:", "Не ссы, царапина! :laugh:", "Себе так поцарапай, снайперша хрено́ва! :enraged:"],
+	["Блядь, глаза разуй, куда целишься?! :enraged:", "Туда, куда надо! :calm:", "Так это не в меня, а! :huff:"],
+	["Зараза, чуть не задела! :shocked:", "Чуть — не считается! :smirk:", "Считается, когда в меня! :angry:"],
+	["Капец, ты с ума сошла?! :scared:", "Спокойно, я всё контролирую! :cool:", "Вот это и пугает! :worried:"],
+	["Чёрт, ты стреляешь как в пьяном тире! :laugh:", "Зато весело! :party:", "Тебе — может! :eyeroll:"],
+	["Ну бля, следи куда стреляешь! :huff:"],
+	["Чёрт побери, осторожнее! :angry:"],
+	["Ё-моё, ты чего?! :shocked:"],
+	["Капец, аккуратнее, а! :huff:"],
+]
+const BARKS_ON_GIRL := [
+	["Эй, поосторожнее, а?! :angry:", "Нехер перед дулом крутиться! :smirk:"],
+	["Блять, ты куда шмаляешь, урод?! :enraged:", "Зацепил чутка — не развалишься! :grin:"],
+	["Ну пиздец, глаза разуй! :enraged:", "Разул — просто твоя задница везде! :tongue:"],
+	["Ты ослеп, мудила?! :angry:", "Не ослеп — нехер дёргаться как припадочная! :eyeroll:"],
+	["Осторожнее, сука, больно же! :hurt:", "Терпи, боец, до свадьбы заживёт! :laugh:"],
+	["Чёрт, ты меня чуть не угробил! :scared:", "Чуть — не считается! :smirk:"],
+	["Ты охренел совсем?! :enraged:", "Остынь, красотка! :cool:", "Сам ты красотка! :unamused:"],
+	["Пиздец, следи за стволом! :angry:", "За каким таким стволом?! А-а, ты про пушку... :smirk:", "Про пушку, тупой ты извращенец! :eyeroll:"],
+	["Ну бля, аккуратнее! :huff:", "Расслабься, чисто по касательной! :calm:", "Себе по яйцам по касательной шмальни! :devil:"],
+	["Капец, ты шмаляешь как слепой крот! :laugh:", "Зато кучно! :grin:", "Я тебе щас приклад кучно в задницу засуну! :enraged:"],
+	["Блять, да я же тут стою! :shocked:", "Сорян, палец дёрнулся от твоей рожи! :awkward:", "Щас у меня палец на курке дёрнется, урод! :devil:"],
+	["Чёрт возьми, осторожнее! :angry:", "Да не целился я в тебя! :angel:", "А вышло — в меня! :huff:"],
+	["Эй, поосторожнее, а! :angry:"],
+	["Ну капец, следи куда стреляешь! :huff:"],
+	["Бля, аккуратнее! :hurt:"],
+	["Чёрт, ты чего?! :shocked:"],
+]
+
 var hero: String = "boy"
 var facing: float = 1.0
 var on_ladder := false
 var camera: Camera2D
+var zone_limits := Rect2(0, 0, 1600, 288)  # лимиты камеры зоны героя (ставят door.gd и hero_switch.gd)
 var _sensor: Area2D
 var inventory: Array[String] = []
 var _interact_sensor: Area2D
@@ -22,11 +68,20 @@ var _rig: BaseCharacter  # костный персонаж (общий для bo
 var weapon: String = ""  # "" = без оружия
 var weapon_name: String = ""
 var _shot_count := 0
-var _outfits := {}  # костюм каждого героя, чтобы при Tab не терять
+var active := true  # активен ли герой (им управляет игрок); переключает hero_switch.gd
+var actions_enabled := true  # кнопки действий (выстрел/удар/F/R): выкл., пока открыто «колесо»
+var teleport_cooldown := 0.0  # пауза между проходами в двери (защита от «пинг-понга»)
+var _bark_cooldown := 0.0  # пауза между репликами при попадании в героя
+var _home := Vector2.ZERO  # «дом» для ИИ неактивного героя (отсюда не уходит далеко)
+var _ai_timer := 0.0
+var _ai_dir := 0.0
+var _ai_speed := 0.5
+var _ai_jump := false
 const MUZZLE_OFFSET := Vector2(14.0, -40.0)
 
 
 func _ready() -> void:
+	add_to_group("players")
 	collision_layer = 2
 	collision_mask = 1
 
@@ -67,42 +122,90 @@ func _ready() -> void:
 	_rig.appearance = HERO_APPEARANCE[hero]
 	add_child(_rig)
 
-	camera = Camera2D.new()
-	camera.position = Vector2(0, -36)
-	camera.position_smoothing_enabled = true
-	camera.position_smoothing_speed = 8.0
-	add_child(camera)
+	# камера общая для обоих героев: создаётся в hero_switch.gd и вешается сюда снаружи
+
+func set_active(v: bool) -> void:
+	active = v
+	if not v:
+		velocity.x = 0.0
+		_home = global_position
+		_ai_timer = randf_range(1.0, 2.5)
+		_ai_dir = 0.0
+		if _rig != null:
+			_rig.show_state(facing, &"idle")
+
+
+func set_actions_enabled(v: bool) -> void:
+	actions_enabled = v
+
+
+func set_home(pos: Vector2) -> void:
+	_home = pos  # ИИ гуляет вокруг нового места (после телепорта в двери)
+
+
+func _ai_act(delta: float) -> float:
+	# Неактивный герой живёт своей жизнью: гуляет, бегает, осматривается,
+	# тренируется, приседает, иногда прыгает. Далеко не уходит (±140 px от «дома»).
+	_ai_timer -= delta
+	if _ai_timer <= 0.0:
+		_ai_timer = randf_range(1.5, 4.0)
+		var roll := randf()
+		if roll < 0.22:
+			_ai_dir = 0.0
+			_rig.play(&"attack_punch")  # тренируется
+		elif roll < 0.47:
+			_ai_dir = 1.0 if randf() < 0.5 else -1.0
+			_ai_speed = 0.5  # гуляет
+		elif roll < 0.65:
+			_ai_dir = 1.0 if randf() < 0.5 else -1.0
+			_ai_speed = 0.9  # бежит
+		elif roll < 0.8:
+			_ai_dir = 0.0
+			facing = -facing  # осматривается
+		elif roll < 0.9:
+			_ai_dir = 0.0
+			_rig.play(&"pickup")  # присел рассмотреть
+		else:
+			_ai_dir = 0.0
+			_ai_jump = true  # прыгает на месте
+	if global_position.x - _home.x > 140.0:
+		_ai_dir = -1.0
+	elif _home.x - global_position.x > 140.0:
+		_ai_dir = 1.0
+	if _ai_dir != 0.0:
+		facing = signf(_ai_dir)
+	return _ai_dir * _ai_speed
 
 
 func _physics_process(delta: float) -> void:
-	if Input.is_action_just_pressed("switch_character"):
-		_outfits[hero] = _rig.outfit
-		hero = "girl" if hero == "boy" else "boy"
-		_rig.set_appearance(HERO_APPEARANCE[hero])
-		_rig.set_outfit(_outfits.get(hero, ""))
-
-	if Input.is_action_just_pressed("costume"):
+	teleport_cooldown = maxf(teleport_cooldown - delta, 0.0)
+	_bark_cooldown = maxf(_bark_cooldown - delta, 0.0)
+	if active and actions_enabled and Input.is_action_just_pressed("costume"):
 		_rig.toggle_outfit()
-	if Input.is_action_just_pressed("attack") and is_on_floor():
+	if active and actions_enabled and Input.is_action_just_pressed("attack") and is_on_floor():
 		_rig.play(&"attack_punch")
-	if weapon != "" and Input.is_action_just_pressed("shoot"):
+	if active and actions_enabled and weapon != "" and Input.is_action_just_pressed("shoot"):
 		_shoot()
 
-	var target: Node = null
-	for a in _interact_sensor.get_overlapping_areas():
-		if a.is_in_group("interactable") and a.call("get_prompt", self) != "":
-			target = a
-			break
-	var prompt := ""
-	if target != null:
-		prompt = target.call("get_prompt", self)
-		if Input.is_action_just_pressed("interact"):
-			target.call("interact", self)
-			_rig.play(&"pickup")
-	get_tree().call_group("hud", "set_prompt", prompt)
-
-	var dir := Input.get_axis("move_left", "move_right")
-	var up := Input.get_axis("move_down", "move_up")
+	var dir := 0.0
+	var up := 0.0
+	if active:
+		var target: Node = null
+		for a in _interact_sensor.get_overlapping_areas():
+			if a.is_in_group("interactable") and a.call("get_prompt", self) != "":
+				target = a
+				break
+		var prompt := ""
+		if target != null:
+			prompt = target.call("get_prompt", self)
+			if actions_enabled and Input.is_action_just_pressed("interact"):
+				target.call("interact", self)
+				_rig.play(&"pickup")
+		get_tree().call_group("hud", "set_prompt", prompt)
+		dir = Input.get_axis("move_left", "move_right")
+		up = Input.get_axis("move_down", "move_up")
+	else:
+		dir = _ai_act(delta)
 
 	var near_ladder := false
 	for a in _sensor.get_overlapping_areas():
@@ -116,15 +219,18 @@ func _physics_process(delta: float) -> void:
 	if on_ladder:
 		velocity.x = dir * SPEED * 0.5
 		velocity.y = -up * CLIMB_SPEED
-		if Input.is_action_just_pressed("jump"):
+		if active and Input.is_action_just_pressed("jump"):
 			on_ladder = false
 			velocity.y = JUMP_VELOCITY
 			velocity.x = dir * SPEED
 	else:
 		if not is_on_floor():
 			velocity.y += GRAVITY * delta
-		elif Input.is_action_just_pressed("jump"):
+		elif active and Input.is_action_just_pressed("jump"):
 			velocity.y = JUMP_VELOCITY
+		elif not active and _ai_jump:
+			_ai_jump = false
+			velocity.y = JUMP_VELOCITY * 0.8  # ИИ иногда прыгает
 		velocity.x = dir * SPEED
 
 	move_and_slide()
@@ -132,6 +238,15 @@ func _physics_process(delta: float) -> void:
 	if dir != 0.0 and signf(dir) != facing:
 		facing = signf(dir)
 	_update_anim()
+	_snap_visual()
+
+
+func _snap_visual() -> void:
+	# спрайты героя прижимаем к пиксельной сетке рендера — без микро-размытия при беге
+	if _rig == null:
+		return
+	var s := maxf(get_canvas_transform().get_scale().x, 1.0)
+	_rig.position = (global_position * s).round() / s - global_position
 
 
 func _update_anim() -> void:
@@ -141,6 +256,64 @@ func _update_anim() -> void:
 	elif not on_ladder and absf(velocity.x) > 5.0:
 		rig_anim = &"run"
 	_rig.show_state(facing, rig_anim)
+
+
+func friendly_fire_hit(shooter: Node) -> void:
+	# Герои ругаются при попадании (ТЕКСТЫ АВТОРА: жёстко/вульгарно, но не обидно).
+	# Случайная реплика из 16: облачко над говорящим + субтитр внизу с именем.
+	if _bark_cooldown > 0.0:
+		return
+	_bark_cooldown = 10.0  # диалог должен прозвучать целиком — не прерываем новым
+	var other := shooter as Player
+	if other == null or other == self:
+		other = _other_hero()
+	var pool: Array = BARKS_ON_GIRL if hero == "girl" else BARKS_ON_BOY
+	_play_line(0, pool[randi() % pool.size()], other)
+
+
+func _play_line(i: int, lines: Array, other: Player) -> void:
+	# чётные реплики — возмущение попавшего, нечётные — ответ второго героя
+	if i >= lines.size():
+		return
+	var speaker: Player = self if i % 2 == 0 else other
+	var text: String = lines[i]
+	var is_girl := true
+	if speaker != null and is_instance_valid(speaker):
+		is_girl = speaker.hero == "girl"
+	var color := COL_GIRL if is_girl else COL_BOY
+	var prefix := "Девушка: " if is_girl else "Парень: "
+	if speaker != null and is_instance_valid(speaker):
+		speaker._speak(text, prefix + text, color)
+	else:
+		get_tree().call_group("hud", "show_speech", prefix + text, color)
+	if i + 1 < lines.size():
+		# следующая реплика — только когда эту успеют прочитать (раньше текст «убегал»)
+		var wait := maxf(2.2, text.length() / 22.0 + 1.8)
+		get_tree().create_timer(wait, false).timeout.connect(_play_line.bind(i + 1, lines, other))  # false = таймер вместе с паузой
+
+
+func _speak(bubble_text: String, sub_text: String, color: Color) -> void:
+	# режим задаёт настройка «Реплики героев» (ESC): субтитр внизу или облачко над героем.
+	# если говорящий за краем экрана — всегда субтитр (иначе ответа не видно)
+	if Settings.speech_bubbles and _on_screen():
+		SpeechBubble.say(self, bubble_text, color)
+	else:
+		get_tree().call_group("hud", "show_speech", sub_text, color)
+
+
+func _on_screen() -> bool:
+	var cam := camera
+	if cam == null:
+		return true
+	var d: Vector2 = global_position - cam.get_screen_center_position()
+	return absf(d.x) < 260.0 and absf(d.y) < 160.0
+
+
+func _other_hero() -> Player:
+	for p in get_tree().get_nodes_in_group("players"):
+		if p != self:
+			return p
+	return null
 
 
 func has_item(id: String) -> bool:
@@ -161,7 +334,7 @@ func _shoot() -> void:
 	var aim := get_global_mouse_position() - muzzle
 	if aim.length() < 1.0:
 		aim = Vector2(facing, 0.0)
-	var b := Bullet.create(muzzle, aim.normalized(), is_homing)
+	var b := Bullet.create(muzzle, aim.normalized(), is_homing, self)
 	get_parent().add_child(b)
 
 
