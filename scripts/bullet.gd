@@ -42,6 +42,7 @@ func _ready() -> void:
 		_sprite = Sprite2D.new()
 		_sprite.texture = load(path) as Texture2D
 		_sprite.scale = Vector2.ONE * 0.032
+		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		add_child(_sprite)
 	rotation = velocity.angle()
 

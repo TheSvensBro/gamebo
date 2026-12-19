@@ -14,6 +14,7 @@ func _ready() -> void:
 	_add(&"attack", [KEY_J])
 	_add(&"costume", [KEY_R])
 	_add_mouse(&"shoot", MOUSE_BUTTON_LEFT)
+	_add(&"inventory", [KEY_I])
 	_add_mouse(&"wheel_confirm", MOUSE_BUTTON_LEFT)  # ЛКМ в «колесе» героев = подтвердить выбор
 
 
