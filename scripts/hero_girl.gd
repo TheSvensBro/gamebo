@@ -5,23 +5,32 @@ extends Node2D
 const CELL := 300
 const COLS := 8
 const ANIMS := {  # имя: [первый кадр, кадров, fps, зациклена]
-	"idle": [0, 8, 6.0, true], "run": [8, 12, 18.0, true], "jump": [20, 2, 4.0, false],
-	"attack_punch": [22, 6, 16.0, false], "pickup": [28, 6, 12.0, false],
+	"idle": [0, 16, 8.0, true], "run": [16, 24, 30.0, true], "jump": [40, 6, 12.0, false],
+	"attack_punch": [46, 10, 24.0, false], "pickup": [56, 10, 16.0, false],
 }
 const ONE_SHOT := [&"attack_punch", &"pickup"]
 const HAND := Vector2(9, -31)  # где держит оружие
 
+var hero := "girl"  # префикс файлов assets/sprites/<hero>_<костюм>.png
 var outfit := "tactical"
+var _anchors: Array = []  # кисть по кадрам (игровые px от ног)
+var _dir := 1.0
 var _action: StringName = &""
 var _sprite := AnimatedSprite2D.new()
 var _gun := Sprite2D.new()
 
 
 func _ready() -> void:
+	if not ResourceLoader.exists("res://assets/sprites/%s_%s.png" % [hero, outfit]):
+		outfit = "base"  # у героя нет этого костюма
 	_sprite.scale = Vector2(0.25, 0.25)
 	_sprite.offset = Vector2(0, -138)
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_sprite.animation_finished.connect(func(): _action = &"")
+	_sprite.frame_changed.connect(_place_gun)
+	var ap := "res://assets/sprites/%s_anchors.json" % hero
+	if FileAccess.file_exists(ap):
+		_anchors = JSON.parse_string(FileAccess.get_file_as_string(ap))
 	add_child(_sprite)
 	_gun.scale = Vector2.ONE * 0.0275
 	_gun.position = HAND
@@ -30,8 +39,10 @@ func _ready() -> void:
 
 
 func toggle_outfit() -> void:
-	outfit = "tactical" if outfit == "base" else "base"
-	_load_frames()
+	var next := "tactical" if outfit == "base" else "base"
+	if ResourceLoader.exists("res://assets/sprites/%s_%s.png" % [hero, next]):
+		outfit = next
+		_load_frames()
 
 
 func equip_weapon(id: String) -> void:
@@ -46,15 +57,26 @@ func play(anim: StringName) -> void:
 
 
 func show_state(dir: float, anim: StringName) -> void:
-	_sprite.flip_h = dir < 0.0
-	_gun.flip_h = dir < 0.0
-	_gun.position.x = HAND.x * signf(dir)
+	_dir = signf(dir) if dir != 0.0 else _dir
+	_sprite.flip_h = _dir < 0.0
+	_gun.flip_h = _dir < 0.0
+	_place_gun()
 	if _action == &"" and _sprite.animation != anim:
 		_sprite.play(anim)
 
 
+# пистолет в кисти, координаты кисти запекаются вместе с кадрами
+func _place_gun() -> void:
+	if not ANIMS.has(String(_sprite.animation)):
+		return
+	var index: int = ANIMS[String(_sprite.animation)][0] + _sprite.frame
+	if index < _anchors.size():
+		var a: Array = _anchors[index]
+		_gun.position = Vector2(a[0] * _dir, a[1] + 1.0)
+
+
 func _load_frames() -> void:
-	var sheet: Texture2D = load("res://assets/sprites/girl_%s.png" % outfit)
+	var sheet: Texture2D = load("res://assets/sprites/%s_%s.png" % [hero, outfit])
 	var frames := SpriteFrames.new()
 	for anim in ANIMS:
 		var a: Array = ANIMS[anim]

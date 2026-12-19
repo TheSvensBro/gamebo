@@ -13,6 +13,9 @@ func _ready() -> void:
 	_add(&"interact", [KEY_F])
 	_add(&"attack", [KEY_J])
 	_add(&"costume", [KEY_R])
+	_add(&"debug_hurt", [KEY_T])    # тест: урон 10
+	_add(&"debug_power", [KEY_Y])   # тест: потратить 25 силы
+	_add(&"debug_heal", [KEY_U])    # тест: вылечить 10
 	_add_mouse(&"shoot", MOUSE_BUTTON_LEFT)
 	_add_mouse(&"wheel_confirm", MOUSE_BUTTON_LEFT)  # ЛКМ в «колесе» героев = подтвердить выбор
 

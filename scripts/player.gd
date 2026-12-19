@@ -12,6 +12,16 @@ const GRAVITY := 900.0
 const HERO_APPEARANCE := {"boy": "male", "girl": "female"}
 const RIG_SCENE := "res://scenes/BaseCharacter.tscn"
 
+# Здоровье и сила — у каждого героя свои (показывается StatusPanel для активного). Сила восстанавливается сама.
+# Тратить: spend_power(число) -> bool (false = не хватило). Урон: take_damage(число). Правила трат автор ещё не решил.
+const MAX_HP := 100.0
+const MAX_POWER := 100.0
+const POWER_REGEN := 15.0
+const POWER_REGEN_DELAY := 0.8
+var hp := MAX_HP
+var power := MAX_POWER
+var _power_wait := 0.0
+
 const COL_BOY := Color(0.45, 0.7, 1.0)   # имя и реплики парня — голубые
 const COL_GIRL := Color(1.0, 0.55, 0.75)  # имя и реплики девушки — розовые
 
@@ -64,7 +74,7 @@ var zone_limits := Rect2(0, 0, 1600, 288)  # лимиты камеры зоны 
 var _sensor: Area2D
 var inventory: Array[String] = []
 var _interact_sensor: Area2D
-var _rig: BaseCharacter  # костный персонаж (общий для boy/girl, меняется appearance)
+var _rig  # BaseCharacter или hero_girl.gd (запечённые кадры)  # костный персонаж (общий для boy/girl, меняется appearance)
 var weapon: String = ""  # "" = без оружия
 var weapon_name: String = ""
 var _shot_count := 0
@@ -116,10 +126,14 @@ func _ready() -> void:
 	_interact_sensor.add_child(interact_shape)
 	add_child(_interact_sensor)
 
-	_rig = (load(RIG_SCENE) as PackedScene).instantiate()
-	_rig.is_player = false
-	_rig.visual_only = true
-	_rig.appearance = HERO_APPEARANCE[hero]
+	if ResourceLoader.exists("res://assets/sprites/%s_base.png" % hero):
+		_rig = load("res://scripts/hero_girl.gd").new()  # запечённые кадры: tools/bake_hero.py
+		_rig.hero = hero
+	else:  # запасной вариант: костной BaseCharacter
+		_rig = (load(RIG_SCENE) as PackedScene).instantiate()
+		_rig.is_player = false
+		_rig.visual_only = true
+		_rig.appearance = HERO_APPEARANCE[hero]
 	add_child(_rig)
 
 	# камера общая для обоих героев: создаётся в hero_switch.gd и вешается сюда снаружи
@@ -178,6 +192,17 @@ func _ai_act(delta: float) -> float:
 
 
 func _physics_process(delta: float) -> void:
+	_power_wait -= delta
+	if _power_wait <= 0.0:
+		power = minf(MAX_POWER, power + POWER_REGEN * delta)
+	# тестовые клавиши (только у активного): T урон 10, Y потратить 25 силы, U вылечить 10
+	if active:
+		if Input.is_action_just_pressed("debug_hurt"):
+			take_damage(10.0)
+		if Input.is_action_just_pressed("debug_power"):
+			spend_power(25.0)
+		if Input.is_action_just_pressed("debug_heal"):
+			heal(10.0)
 	teleport_cooldown = maxf(teleport_cooldown - delta, 0.0)
 	_bark_cooldown = maxf(_bark_cooldown - delta, 0.0)
 	if active and actions_enabled and Input.is_action_just_pressed("costume"):
@@ -314,6 +339,30 @@ func _other_hero() -> Player:
 		if p != self:
 			return p
 	return null
+
+
+func hp_ratio() -> float:
+	return hp / MAX_HP
+
+
+func power_ratio() -> float:
+	return power / MAX_POWER
+
+
+func take_damage(amount: float) -> void:
+	hp = maxf(0.0, hp - amount)
+
+
+func heal(amount: float) -> void:
+	hp = minf(MAX_HP, hp + amount)
+
+
+func spend_power(amount: float) -> bool:
+	if power < amount:
+		return false
+	power -= amount
+	_power_wait = POWER_REGEN_DELAY
+	return true
 
 
 func has_item(id: String) -> bool:

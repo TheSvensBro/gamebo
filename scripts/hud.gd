@@ -25,8 +25,7 @@ func _ready() -> void:
 	add_to_group("hud")
 	_prompt = _make_label(214.0)
 	_msg = _make_label(24.0)
-	# StatusPanel временно отключена — Клод доработает её сам
-	# add_child(StatusPanel.new())
+	add_child(StatusPanel.new())
 	_sub_bg = ColorRect.new()
 	_sub_bg.color = Color(0, 0, 0, 0.4)
 	_sub_bg.position = Vector2(0, 236)
