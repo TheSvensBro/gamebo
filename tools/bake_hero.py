@@ -62,23 +62,35 @@ def rot(deg, p):
     m = np.array([[co, -si, 0], [si, co, 0], [0, 0, 1.0]]); m[:2, 2] = np.array(p) - m[:2, :2] @ np.array(p); return m
 def smooth(y, at, w):
     t = np.clip((y - at + w) / (2*w), 0, 1); return t*t*(3-2*t)
-def skin(joints, angles, fat=True):
+def _u(v):
+    v = np.array(v, float); return v/np.linalg.norm(v)
+def skin(joints, angles, fat=True, axis=False, sw=1.0):
     mats, m = [], np.eye(3)
     for j, a in zip(joints, angles): m = m @ rot(a, j); mats.append(m)
     ys = [j[1] for j in joints]; xs = [j[0] for j in joints]; gain = 0.30*min(1, abs(angles[1])/90)
+    if axis:   # конечность не вертикальная: вес сустава считаем вдоль оси кости, а не по y
+        J = [np.array(j, float) for j in joints]; dirs = []
+        for i in range(len(J)):
+            a = _u(J[i]-J[i-1]) if i > 0 else _u(J[1]-J[0]); b = _u(J[i+1]-J[i]) if i+1 < len(J) else a
+            dirs.append(_u(a+b))
+        fat = False
     def f(p):
         if fat and gain > 0:   # объём в сгибе: без этого локоть и колено «худеют»
             ax = np.interp(p[:, 1], ys, xs); bell = np.exp(-((p[:, 1]-ys[1])/55.0)**2)
             p = p.copy(); p[:, 0] += (p[:, 0]-ax)*gain*bell
         h = np.c_[p, np.ones(len(p))]; out = h @ mats[0].T
-        for i, w_ in ((1, 55), (2, 30)):
-            w = smooth(p[:, 1], joints[i][1], w_)[:, None]; out = out*(1-w) + (h @ mats[i].T)*w
+        for i, w_ in ((1, 55*sw), (2, 30*sw)):
+            if axis:
+                t = np.clip(((p-J[i]) @ dirs[i] + w_)/(2*w_), 0, 1); w = (t*t*(3-2*t))[:, None]
+            else:
+                w = smooth(p[:, 1], joints[i][1], w_)[:, None]
+            out = out*(1-w) + (h @ mats[i].T)*w
         return out[:, :2]
     return f
 
 def warp(img, f, c, canvas):
     """Сетка из треугольников: вершины двигают кости, каждый треугольник перерисовывается."""
-    box = img.getbbox(); step = 16
+    box = img.getbbox(); step = c.get("mesh", 16)
     if box is None: return np.zeros_like(canvas)
     xs = np.arange(box[0]-step, box[2]+2*step, step); ys = np.arange(box[1]-step, box[3]+2*step, step)
     src = np.array([(x, y) for y in ys for x in xs], float)
@@ -105,14 +117,16 @@ def solve(c, q):
     """Поза -> функции движения слоёв, сдвиг на землю."""
     g, C = q.get, c["chain"]
     torso = rot(g("lean", 0), c["lean_pivot"])
+    ax, sw, rest = c.get("axis_skin", False), c.get("skin_w", 1.0), c.get("rest", {})
+    def R(n, ang): return tuple(a+b for a, b in zip(ang, rest[n])) if n in rest else ang   # поза в исходной картинке не «руки вниз»
     def upper(p):
-        w = smooth(p[:, 1], c.get("waist", 660), 60)[:, None]; return (np.c_[p, np.ones(len(p))] @ torso.T)[:, :2]*(1-w) + p*w
+        w = smooth(p[:, 1], c.get("waist", 660), c.get("waist_w", 60))[:, None]; return (np.c_[p, np.ones(len(p))] @ torso.T)[:, :2]*(1-w) + p*w
     def arm(n, ang):
-        sk = skin(C[n], ang); sh = np.array(C[n][0], float); mv = (torso @ [*sh, 1])[:2] - sh
+        sk = skin(C[n], R(n, ang), True, ax, sw); sh = np.array(C[n][0], float); mv = (torso @ [*sh, 1])[:2] - sh
         return lambda p: sk(p) + mv
-    hair = skin(c["hair_chain"], g("hair", (0, 0, 0)), False)
+    hair = skin(c["hair_chain"], g("hair", (0, 0, 0)), False, ax, sw)
     fs = {"far_arm": arm("far_arm", g("fa", (0, 0, 0))), "near_arm": arm("near_arm", g("na", (0, 0, 0))),
-          "far_leg": skin(C["far_leg"], g("fl", (0, 0, 0))), "near_leg": skin(C["near_leg"], g("nl", (0, 0, 0))),
+          "far_leg": skin(C["far_leg"], R("far_leg", g("fl", (0, 0, 0))), True, ax, sw), "near_leg": skin(C["near_leg"], R("near_leg", g("nl", (0, 0, 0))), True, ax, sw),
           "body": upper, "hair": lambda p: upper(hair(p))}
     low = max(fs[n](np.array([[C[n][2][0], c["ground"]-3.0]]))[0, 1] for n in LEGS)
     shift = np.array([g("dx", 0), c["ground"] - low - g("air", 0) + g("dy", 0)], float)
