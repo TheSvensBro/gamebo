@@ -78,10 +78,6 @@ var _ai_dir := 0.0
 var _ai_speed := 0.5
 var _ai_jump := false
 const MUZZLE_OFFSET := Vector2(14.0, -40.0)
-const STEP_LENGTH := 24.0  # px на один «шаг» (счётчик в инвентаре)
-var steps := 0
-var _step_dist := 0.0
-static var kills := 0  # общий счётчик для обоих героев; увеличивать как Player.kills += 1, когда появятся враги
 
 
 func _ready() -> void:
@@ -238,11 +234,6 @@ func _physics_process(delta: float) -> void:
 		velocity.x = dir * SPEED
 
 	move_and_slide()
-	if is_on_floor() and not on_ladder and absf(velocity.x) > 5.0:
-		_step_dist += absf(velocity.x) * delta
-		while _step_dist >= STEP_LENGTH:
-			_step_dist -= STEP_LENGTH
-			steps += 1
 
 	if dir != 0.0 and signf(dir) != facing:
 		facing = signf(dir)

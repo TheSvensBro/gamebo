@@ -129,8 +129,7 @@ func _update_weapon() -> void:
 	var path := "res://assets/sprites/weapons/" + weapon + ".png"
 	_weapon_sprite.texture = load(path) as Texture2D if ResourceLoader.exists(path) else null
 	# картинки оружия приходят большими (~1500px), масштаб под рост персонажа — подобран под cyber_pistol.png, не стирать при слиянии/обновлении проекта
-	_weapon_sprite.scale = Vector2.ONE * 0.022
-	_weapon_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # без мипмапов при таком уменьшении картинка рябит
+	_weapon_sprite.scale = Vector2.ONE * 0.055
 	_weapon_placeholder.position = grip["offset"]
 	_weapon_placeholder.rotation_degrees = grip["rotation_deg"]
 	_weapon_placeholder.visible = _weapon_sprite.texture == null

@@ -41,10 +41,8 @@ func _ready() -> void:
 	if ResourceLoader.exists(path):
 		var s := Sprite2D.new()
 		s.texture = load(path) as Texture2D
-		s.centered = true
-		s.position = Vector2(0, -14)
-		s.scale = Vector2.ONE * 0.022  # исходник огромный (~1500px) — без этого иконка на земле уходит за экран и не видна
-		s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		s.centered = false
+		s.position = Vector2(-16, -22)
 		add_child(s)
 		_has_sprite = true
 

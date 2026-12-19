@@ -48,15 +48,6 @@ func _ready() -> void:
 	# Ключ-карта на платформе
 	add_child(Pickup.create(Vector2(720, 160), "keycard", "Ключ-карта"))
 
-	# Ещё предметы по миру (чтобы было что показать в инвентаре)
-	add_child(Pickup.create(Vector2(500, FLOOR_Y), "battery", "Батарея"))
-	add_child(Pickup.create(Vector2(1000, FLOOR_Y), "ammo", "Патроны"))
-	add_child(Pickup.create(Vector2(1300, FLOOR_Y), "grenade", "Граната"))
-	add_child(Pickup.create(Vector2(1350, FLOOR_Y), "chip", "Чип"))
-	add_child(Pickup.create(Vector2(1450, FLOOR_Y), "document", "Документ"))
-	add_child(Pickup.create(Vector2(50, FLOOR_Y), "sneakers", "Кроссовки"))
-	add_child(Pickup.create(Vector2(600, 160), "flashlight", "Фонарик"))
-
 	# Оружие на полу (три пистолета: у старта, у девушки на платформе, в комнате)
 	add_child(WeaponPickup.create(Vector2(300, FLOOR_Y), "cyber_pistol", "Нейробластер «Vector»"))
 	add_child(WeaponPickup.create(Vector2(600, 160), "cyber_pistol", "Нейробластер «Vector»"))
@@ -64,7 +55,6 @@ func _ready() -> void:
 	add_child(Hud.new())
 	add_child(Crosshair.new())
 	add_child(SettingsMenu.new())  # настройки по ESC (первая: субтитр / облачко)
-	add_child(InventoryScreen.new())  # инвентарь по I
 	_build_room()
 
 	# Два героя в РАЗНЫХ местах мира (как в GTA): переключение по Tab — hero_switch.gd
@@ -95,10 +85,6 @@ func _build_room() -> void:
 	add_child(Door.plain(Vector2(ROOM_DOOR_X, ROOM_FLOOR_Y)).leads_to(Vector2(1132, FLOOR_Y), WORLD_RECT))
 	# Что-то внутри комнаты
 	add_child(Pickup.create(Vector2(300, ROOM_FLOOR_Y), "medkit", "Аптечка"))
-	add_child(Pickup.create(Vector2(150, ROOM_FLOOR_Y), "labcoat", "Халат"))
-	add_child(Pickup.create(Vector2(200, ROOM_FLOOR_Y), "folder", "Папка"))
-	add_child(Pickup.create(Vector2(350, ROOM_FLOOR_Y), "syringe", "Шприц"))
-	add_child(Pickup.create(Vector2(420, ROOM_FLOOR_Y), "key", "Ключ"))
 	add_child(WeaponPickup.create(Vector2(400, ROOM_FLOOR_Y), "cyber_pistol", "Нейробластер «Vector»"))
 
 
