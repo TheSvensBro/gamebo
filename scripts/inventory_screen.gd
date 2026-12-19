@@ -128,7 +128,7 @@ func _build_left_panel() -> void:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(88, 120)
 	vp.transparent_bg = true
-	vp.own_world_2d = true
+	vp.world_2d = World2D.new()
 	vp.disable_3d = true
 	vp_container.add_child(vp)
 
@@ -234,13 +234,17 @@ func _refresh() -> void:
 	var hero := _active_hero()
 	var owned := {}
 	var total_steps := 0
+	var total_kills := 0
 	for p in get_tree().get_nodes_in_group("players"):
-		total_steps += p.steps
+		total_steps += int(p.steps)
+		var k = p.get("kills")
+		if k != null:
+			total_kills += int(k)
 		for id in p.inventory:
 			owned[id] = true
 
 	_steps_label.text = "Шагов пройдено: %d" % total_steps
-	_kills_label.text = "Убито врагов: %d" % Player.kills
+	_kills_label.text = "Убито врагов: %d" % total_kills
 
 	if hero != null:
 		_name_label.text = LABELS.get(hero.hero, "?")

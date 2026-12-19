@@ -26,6 +26,7 @@ func _ready() -> void:
 	_prompt = _make_label(214.0)
 	_msg = _make_label(24.0)
 	add_child(StatusPanel.new())
+	add_child(InventoryScreen.new())
 	_sub_bg = ColorRect.new()
 	_sub_bg.color = Color(0, 0, 0, 0.4)
 	_sub_bg.position = Vector2(0, 236)

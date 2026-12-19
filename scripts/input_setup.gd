@@ -13,6 +13,8 @@ func _ready() -> void:
 	_add(&"interact", [KEY_F])
 	_add(&"attack", [KEY_J])
 	_add(&"costume", [KEY_R])
+	_add(&"costume_cycle", [KEY_C])
+	_add(&"inventory", [KEY_I])  # инвентарь
 	_add(&"debug_hurt", [KEY_T])    # тест: урон 10
 	_add(&"debug_power", [KEY_Y])   # тест: потратить 25 силы
 	_add(&"debug_heal", [KEY_U])    # тест: вылечить 10

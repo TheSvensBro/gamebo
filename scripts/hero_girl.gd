@@ -5,8 +5,8 @@ extends Node2D
 const CELL := 300
 const COLS := 8
 const ANIMS := {  # имя: [первый кадр, кадров, fps, зациклена]
-	"idle": [0, 16, 8.0, true], "run": [16, 24, 30.0, true], "jump": [40, 6, 12.0, false],
-	"attack_punch": [46, 10, 24.0, false], "pickup": [56, 10, 16.0, false],
+	"idle": [0, 16, 8.0, true], "run": [16, 25, 30.0, true], "jump": [41, 6, 12.0, false],
+	"attack_punch": [47, 10, 24.0, false], "pickup": [57, 10, 16.0, false],
 }
 const ONE_SHOT := [&"attack_punch", &"pickup"]
 const HAND := Vector2(9, -31)  # где держит оружие
@@ -23,16 +23,18 @@ var _gun := Sprite2D.new()
 func _ready() -> void:
 	if not ResourceLoader.exists("res://assets/sprites/%s_%s.png" % [hero, outfit]):
 		outfit = "base"  # у героя нет этого костюма
-	_sprite.scale = Vector2(0.25, 0.25)
+	var sc := 0.225 if hero == "girl" else 0.25
+	_sprite.scale = Vector2(sc, sc)
 	_sprite.offset = Vector2(0, -138)
-	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sprite.animation_finished.connect(func(): _action = &"")
 	_sprite.frame_changed.connect(_place_gun)
 	var ap := "res://assets/sprites/%s_anchors.json" % hero
 	if FileAccess.file_exists(ap):
 		_anchors = JSON.parse_string(FileAccess.get_file_as_string(ap))
 	add_child(_sprite)
-	_gun.scale = Vector2.ONE * 0.0275
+	_gun.scale = Vector2.ONE * 0.013  # исходник оружия огромный (~1500px) — без этого в руке огромный ствол (НЕ СТИРАТЬ при слиянии/обновлении)
+	_gun.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_gun.position = HAND
 	add_child(_gun)
 	_load_frames()
@@ -48,6 +50,7 @@ func toggle_outfit() -> void:
 func equip_weapon(id: String) -> void:
 	var path := "res://assets/sprites/weapons/" + id + ".png"
 	_gun.texture = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_gun.visible = _gun.texture != null
 
 
 func play(anim: StringName) -> void:

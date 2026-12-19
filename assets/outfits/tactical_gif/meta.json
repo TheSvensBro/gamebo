@@ -1,0 +1,28 @@
+{
+  "outfit": "tactical_gif",
+  "cell_size": [
+    128,
+    128
+  ],
+  "foot_margin": 4,
+  "animations": {
+    "idle": {
+      "file": "idle.png",
+      "frames": 4,
+      "fps": 5,
+      "loop": true
+    },
+    "run": {
+      "file": "run.png",
+      "frames": 6,
+      "fps": 12,
+      "loop": true
+    },
+    "climb": {
+      "file": "climb.png",
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    }
+  }
+}

@@ -89,6 +89,10 @@ var _ai_speed := 0.5
 var _ai_jump := false
 const MUZZLE_OFFSET := Vector2(14.0, -40.0)
 
+static var kills: int = 0
+var steps: int = 0
+var _step_accum := 0.0
+
 
 func _ready() -> void:
 	add_to_group("players")
@@ -127,7 +131,7 @@ func _ready() -> void:
 	add_child(_interact_sensor)
 
 	if ResourceLoader.exists("res://assets/sprites/%s_base.png" % hero):
-		_rig = load("res://scripts/hero_girl.gd").new()  # запечённые кадры: tools/bake_hero.py
+		_rig = load("res://scripts/hero_girl.gd").new()  # запечённые кадры: 24 кадра бега @30fps
 		_rig.hero = hero
 	else:  # запасной вариант: костной BaseCharacter
 		_rig = (load(RIG_SCENE) as PackedScene).instantiate()
@@ -207,6 +211,11 @@ func _physics_process(delta: float) -> void:
 	_bark_cooldown = maxf(_bark_cooldown - delta, 0.0)
 	if active and actions_enabled and Input.is_action_just_pressed("costume"):
 		_rig.toggle_outfit()
+	if active and actions_enabled and Input.is_action_just_pressed("costume_cycle"):
+		if _rig.has_method("cycle_outfit"):
+			_rig.cycle_outfit()
+		else:
+			_rig.toggle_outfit()
 	if active and actions_enabled and Input.is_action_just_pressed("attack") and is_on_floor():
 		_rig.play(&"attack_punch")
 	if active and actions_enabled and weapon != "" and Input.is_action_just_pressed("shoot"):
@@ -224,8 +233,7 @@ func _physics_process(delta: float) -> void:
 		if target != null:
 			prompt = target.call("get_prompt", self)
 			if actions_enabled and Input.is_action_just_pressed("interact"):
-				target.call("interact", self)
-				_rig.play(&"pickup")
+				target.call("interact", self)  # анимацию подбора убрал — мигала персонаж
 		get_tree().call_group("hud", "set_prompt", prompt)
 		dir = Input.get_axis("move_left", "move_right")
 		up = Input.get_axis("move_down", "move_up")
@@ -260,6 +268,12 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
+	if is_on_floor() and absf(velocity.x) > 5.0:
+		_step_accum += absf(velocity.x) * delta
+		if _step_accum >= 16.0:
+			steps += 1
+			_step_accum -= 16.0
+
 	if dir != 0.0 and signf(dir) != facing:
 		facing = signf(dir)
 	_update_anim()
@@ -267,8 +281,12 @@ func _physics_process(delta: float) -> void:
 
 
 func _snap_visual() -> void:
-	# спрайты героя прижимаем к пиксельной сетке рендера — без микро-размытия при беге
+	# спрайты прижимаем к пиксельной сетке рендера — без микро-размытия при беге.
+	# С оружием отключаем: на тонком маленьком стволе прилипание дёргалось (мерцание).
 	if _rig == null:
+		return
+	if weapon != "":
+		_rig.position = Vector2.ZERO
 		return
 	var s := maxf(get_canvas_transform().get_scale().x, 1.0)
 	_rig.position = (global_position * s).round() / s - global_position
@@ -367,6 +385,10 @@ func spend_power(amount: float) -> bool:
 
 func has_item(id: String) -> bool:
 	return inventory.has(id)
+
+
+func appearance_for_preview() -> String:
+	return HERO_APPEARANCE[hero]
 
 
 func equip_weapon(id: String, name_: String) -> void:

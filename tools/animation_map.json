@@ -1,0 +1,23 @@
+{
+  "cell_size": [128, 128],
+  "foot_margin": 4,
+  "bg_tolerance": 46,
+  "packs": {
+    "pack_movement.gif": {
+      "expected_frames": 24,
+      "animations": {
+        "idle": { "range": [0, 5], "fps": 8, "loop": true },
+        "run": { "range": [6, 15], "fps": 14, "loop": true },
+        "crouch_walk": { "range": [16, 23], "fps": 10, "loop": true }
+      }
+    },
+    "pack_action.gif": {
+      "expected_frames": 24,
+      "animations": {
+        "jump_flip": { "range": [0, 7], "fps": 12, "loop": false },
+        "attack_saber": { "range": [8, 15], "fps": 14, "loop": false },
+        "climb": { "range": [16, 23], "fps": 10, "loop": true }
+      }
+    }
+  }
+}
