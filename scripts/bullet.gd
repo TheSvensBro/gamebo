@@ -1,14 +1,16 @@
 class_name Bullet
 extends Area2D
-# Пуля. Слой 16 (пули), бьёт по миру (слой 1) и по героям (слой 2 — дружественный огонь).
-# Каждая 5-я пуля самонаводящаяся (homing=true): ищет ближайшего врага в группе "enemy" и плавно довoрачивает к нему.
+# Пуля. Слой 16; маска: мир (1), герои (2) и тестовые враги (32).
+# Каждая 5-я пуля самонаводящаяся: ищет ближайшего живого объекта в группе "enemy".
 
 const SPEED := 420.0
 const HOMING_SPEED := 360.0
 const HOMING_TURN := 10.0  # скорость доворота
+const DAMAGE := 20.0
 const LIFETIME := 1.5
 
 var velocity: Vector2 = Vector2.ZERO
+var damage := DAMAGE  # урон этой пули (задаётся оружием, см. weapon_data.gd)
 var homing := false
 var shooter: Node = null  # кто выстрелил (для реплик при попадании в другого героя)
 var _target: Node2D
@@ -16,8 +18,9 @@ var _life := 0.0
 var _sprite: Sprite2D
 
 
-static func create(pos: Vector2, dir: Vector2, is_homing: bool, who: Node = null) -> Bullet:
+static func create(pos: Vector2, dir: Vector2, is_homing: bool, who: Node = null, dmg: float = DAMAGE) -> Bullet:
 	var b := Bullet.new()
+	b.damage = dmg
 	b.position = pos
 	b.homing = is_homing
 	b.shooter = who
@@ -27,7 +30,7 @@ static func create(pos: Vector2, dir: Vector2, is_homing: bool, who: Node = null
 
 func _ready() -> void:
 	collision_layer = 16
-	collision_mask = 1 | 2  # мир + герои (дружественный огонь по сценарию)
+	collision_mask = 1 | 2 | 32  # мир + герои + тестовый враг
 	var cs := CollisionShape2D.new()
 	var shape := CircleShape2D.new()
 	shape.radius = 3.0
@@ -51,9 +54,12 @@ func _physics_process(delta: float) -> void:
 	if _life > LIFETIME:
 		queue_free()
 		return
-	if homing and is_instance_valid(_target):
-		var desired: Vector2 = (_target.global_position - global_position).normalized() * HOMING_SPEED
-		velocity = velocity.move_toward(desired, HOMING_TURN * HOMING_SPEED * delta)
+	if homing:
+		if not is_instance_valid(_target) or _target.is_queued_for_deletion():
+			_find_target()  # если цель уничтожена, ищем следующую
+		if is_instance_valid(_target):
+			var desired: Vector2 = (_target.global_position - global_position).normalized() * HOMING_SPEED
+			velocity = velocity.move_toward(desired, HOMING_TURN * HOMING_SPEED * delta)
 	position += velocity * delta
 	rotation = velocity.angle()
 	queue_redraw()
@@ -61,13 +67,19 @@ func _physics_process(delta: float) -> void:
 
 func _find_target() -> void:
 	var best := INF
-	for e in get_tree().get_nodes_in_group("enemy"):
-		var d: float = global_position.distance_to((e as Node2D).global_position)
-		if d < best:
-			best = d
-			_target = e
+	_target = null
+	for candidate in get_tree().get_nodes_in_group("enemy"):
+		if not (candidate is Node2D) or candidate.is_queued_for_deletion():
+			continue
+		if candidate.has_method("is_alive") and not candidate.call("is_alive"):
+			continue
+		var enemy := candidate as Node2D
+		var distance := global_position.distance_to(enemy.global_position)
+		if distance < best:
+			best = distance
+			_target = enemy
 	if _target == null:
-		homing = false  # нет врагов — летит как обычная
+		homing = false  # нет врагов — летит прямо
 
 
 func _on_body_entered(body: Node) -> void:
@@ -76,6 +88,8 @@ func _on_body_entered(body: Node) -> void:
 	get_parent().add_child(spark)
 	if body is Player and body != shooter:
 		body.friendly_fire_hit(shooter)  # герои ругаются при попадании (текст автора)
+	elif body.is_in_group("enemy") and body.has_method("take_damage"):
+		body.call("take_damage", damage, shooter)
 	queue_free()
 
 

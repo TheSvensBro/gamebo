@@ -8,6 +8,7 @@ const WORLD_W := 1600
 const WORLD_H := 288
 const FLOOR_Y := 256
 const TILES_PATH := "res://assets/sprites/lab_tiles.png"
+const TEST_ENEMY_SCRIPT := preload("res://scripts/test_enemy.gd")
 const SOLID_TILE := 5
 const BG_TILES := [15, 16, 17]
 
@@ -35,22 +36,34 @@ func _ready() -> void:
 
 	add_child(Ladder.create(Vector2(432, FLOOR_Y), 112))
 
-	# Двери: обычная (сама открывается), с ключ-картой, две красные (каждая — своим компьютером)
+	# Двери: обычная, с ключ-картой и две красные, каждая открывается своим терминалом.
 	add_child(Door.plain(Vector2(1100, FLOOR_Y)).leads_to(Vector2(ROOM_DOOR_X + 32, ROOM_FLOOR_Y), ROOM_RECT))
 	add_child(Door.keycard(Vector2(1250, FLOOR_Y)))
-	add_child(Door.computer(Vector2(1400, FLOOR_Y), "red_1"))
-	add_child(Door.computer(Vector2(1500, FLOOR_Y), "red_2"))
+	add_child(Door.terminal(Vector2(1400, FLOOR_Y), "red_1"))
+	add_child(Door.terminal(Vector2(1500, FLOOR_Y), "red_2"))
 
-	# Компьютеры: id должен совпадать с id двери
+	# Терминал и красная дверь должны иметь одинаковый id.
 	add_child(Terminal.create(Vector2(300, FLOOR_Y), "red_1"))
 	add_child(Terminal.create(Vector2(1190, FLOOR_Y), "red_2"))
 
 	# Ключ-карта на платформе
 	add_child(Pickup.create(Vector2(720, 160), "keycard", "Ключ-карта"))
 
+	# ТЕСТ: магазины 9mm разбросаны по уровню (подбираются на F, копятся в рюкзаке, счётчик «17/5»)
+	for mag_x in [170, 380, 520, 850, 990, 1100]:
+		add_child(Pickup.create(Vector2(mag_x, FLOOR_Y), "mag_9mm", "Магазин 9mm"))
+	add_child(Pickup.create(Vector2(660, 160), "mag_9mm", "Магазин 9mm"))
+
 	# Оружие на полу (три пистолета: у старта, у девушки на платформе, в комнате)
 	add_child(WeaponPickup.create(Vector2(300, FLOOR_Y), "cyber_pistol", "Нейробластер «Vector»"))
 	add_child(WeaponPickup.create(Vector2(600, 160), "cyber_pistol", "Нейробластер «Vector»"))
+
+	# Временный патрульный противник для проверки попаданий и каждой пятой самонаводящейся пули.
+	# Это тестовая заглушка: пока не стреляет и не задаёт окончательный тип врагов игры.
+	var test_enemy = TEST_ENEMY_SCRIPT.new()
+	test_enemy.position = Vector2(840, FLOOR_Y)
+	test_enemy.patrol_range = 30.0
+	add_child(test_enemy)
 
 	add_child(Hud.new())
 	add_child(Crosshair.new())
@@ -85,7 +98,9 @@ func _build_room() -> void:
 	add_child(Door.plain(Vector2(ROOM_DOOR_X, ROOM_FLOOR_Y)).leads_to(Vector2(1132, FLOOR_Y), WORLD_RECT))
 	# Что-то внутри комнаты
 	add_child(Pickup.create(Vector2(300, ROOM_FLOOR_Y), "medkit", "Аптечка"))
-	add_child(WeaponPickup.create(Vector2(400, ROOM_FLOOR_Y), "cyber_pistol", "Нейробластер «Vector»"))
+	add_child(WeaponPickup.create(Vector2(400, ROOM_FLOOR_Y), "cyber_pistol", "GK-17 Ember Stinger"))
+	add_child(Pickup.create(Vector2(250, ROOM_FLOOR_Y), "mag_9mm", "Магазин 9mm"))
+	add_child(Pickup.create(Vector2(470, ROOM_FLOOR_Y), "mag_9mm", "Магазин 9mm"))
 
 
 func _box(r: Rect2) -> void:

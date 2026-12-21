@@ -34,6 +34,8 @@ var _preview: BaseCharacter  # живой персонаж в SubViewport (та 
 var _last_appearance := ""
 var _last_outfit := ""
 var _last_weapon := ""
+var _tip: PanelContainer      # стилизованная подсказка при наведении (оружие, магазины)
+var _tip_label: RichTextLabel
 var _name_label: Label
 var _grid: GridContainer
 var _empty_label: Label
@@ -219,6 +221,7 @@ func _process(_delta: float) -> void:
 func _set_open(v: bool) -> void:
 	_opened = v
 	visible = v
+	_hide_tip()
 	if v:
 		_refresh()
 
@@ -242,6 +245,8 @@ func _refresh() -> void:
 			total_kills += int(k)
 		for id in p.inventory:
 			owned[id] = true
+		for wid in p.weapon_counts:
+			owned["w:" + str(wid)] = true  # все поднятые стволы видны в рюкзаке (со счётчиком ×N и подсказкой)
 
 	_steps_label.text = "Шагов пройдено: %d" % total_steps
 	_kills_label.text = "Убито врагов: %d" % total_kills
@@ -262,9 +267,13 @@ func _refresh() -> void:
 
 	var owned_ids: Array = owned.keys()
 	owned_ids.sort()
-	if owned_ids == _last_owned:
+	var sig: Array = owned_ids.duplicate()
+	for p in get_tree().get_nodes_in_group("players"):
+		sig.append(str(p.mags) + str(p.weapon_counts))  # сменилось число магазинов/стволов — пересборка сетки
+	if sig == _last_owned:
 		return  # рюкзак не менялся — сетку не трогаем (не дёргаем кнопки под курсором)
-	_last_owned = owned_ids
+	_last_owned = sig
+	_hide_tip()
 	_empty_label.visible = owned_ids.is_empty()
 	for c in _grid.get_children():
 		c.queue_free()
@@ -275,9 +284,21 @@ func _refresh() -> void:
 		btn.custom_minimum_size = Vector2(26, 26)
 		btn.ignore_texture_size = true
 		btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-		btn.texture_normal = _item_icon(id)
+		var is_weapon: bool = id.begins_with("w:")
 		var display_name: String = ITEM_NAMES.get(id, id)
-		btn.pressed.connect(_on_drop.bind(id, display_name))
+		if is_weapon:
+			display_name = String(WeaponData.get_data(id.substr(2)).get("name", id.substr(2)))
+			if _weapon_total(id.substr(2)) > 1:
+				display_name += " ×%d" % _weapon_total(id.substr(2))
+			btn.texture_normal = _weapon_icon(id.substr(2))
+		else:
+			btn.texture_normal = Pickup.magazine_icon() if id.begins_with("mag_") else _item_icon(id)
+		if id.begins_with("mag_"):
+			display_name = "%s ×%d" % [WeaponData.mag_name(id.substr(4)), _mag_total(id.substr(4))]
+		if not is_weapon:
+			btn.pressed.connect(_on_drop.bind(id, display_name))  # клик выбрасывает предмет (оружие не выбрасывается)
+		btn.mouse_entered.connect(_show_tip.bind(btn, id))
+		btn.mouse_exited.connect(_hide_tip)
 		cell.add_child(btn)
 		var lab := Label.new()
 		lab.text = display_name
@@ -289,6 +310,78 @@ func _refresh() -> void:
 		_grid.add_child(cell)
 
 
+func _weapon_icon(wid: String) -> Texture2D:
+	var path := "res://assets/sprites/weapons/" + wid + ".png"
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+func _weapon_total(wid: String) -> int:
+	var n := 0
+	for p in get_tree().get_nodes_in_group("players"):
+		n += int(p.weapon_counts.get(wid, 0))
+	return n
+
+
+func _mag_total(cal: String) -> int:
+	var n := 0
+	for p in get_tree().get_nodes_in_group("players"):
+		n += int(p.mags.get(cal, 0))
+	return n
+
+
+func _tip_text(id: String) -> String:
+	if id.begins_with("w:"):
+		var wid := id.substr(2)
+		var line := ""
+		var hero := _active_hero()
+		if hero != null and hero.weapon == wid:
+			line = "[color=#ffd27a]В стволе:[/color] %d%s   [color=#ffd27a]Магазинов:[/color] %d   [color=#ffd27a]Стволов:[/color] %d" % [hero.ammo, "+1" if hero.chambered else "", _mag_total(String(WeaponData.get_data(wid).caliber)), _weapon_total(wid)]
+		return WeaponData.tooltip(wid, line)
+	if id.begins_with("mag_"):
+		var cal := id.substr(4)
+		return "[b][color=#ffd27a]%s[/color][/b]\n[color=#8fa8c0]Боеприпасы · %s[/color]\n\nЗапасной магазин. Перезарядка — клавиша Q.\nВ рюкзаке: %d" % [WeaponData.mag_name(cal), cal, _mag_total(cal)]
+	return ""
+
+
+func _show_tip(btn: Control, id: String) -> void:
+	var text := _tip_text(id)
+	if text == "":
+		return
+	if _tip == null:
+		_tip = PanelContainer.new()
+		_tip.add_theme_stylebox_override("panel", _panel_style())
+		_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tip_label = RichTextLabel.new()
+		_tip_label.bbcode_enabled = true
+		_tip_label.fit_content = true
+		_tip_label.scroll_active = false
+		_tip_label.custom_minimum_size = Vector2(170, 0)
+		_tip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tip_label.add_theme_font_size_override("normal_font_size", 7)
+		_tip_label.add_theme_font_size_override("bold_font_size", 8)
+		_tip.add_child(_tip_label)
+		add_child(_tip)
+	_tip_label.text = text
+	_tip.size = Vector2.ZERO
+	_tip.modulate.a = 0.0  # размер считается на следующем кадре — пока невидима
+	_tip.visible = true
+	var r := btn.get_global_rect()
+	await get_tree().process_frame
+	if _tip == null or not _tip.visible:
+		return
+	var pos := Vector2(r.end.x + 4.0, r.position.y - 8.0)
+	if pos.x + _tip.size.x > 476.0:
+		pos.x = r.position.x - _tip.size.x - 4.0
+	pos.y = clampf(pos.y, 4.0, 266.0 - _tip.size.y)
+	_tip.position = pos
+	_tip.modulate.a = 1.0
+
+
+func _hide_tip() -> void:
+	if _tip != null:
+		_tip.visible = false
+
+
 func _on_drop(id: String, display_name: String) -> void:
 	var owner_p: Player = null
 	for p in get_tree().get_nodes_in_group("players"):
@@ -297,7 +390,14 @@ func _on_drop(id: String, display_name: String) -> void:
 			break
 	if owner_p == null:
 		return
-	owner_p.inventory.erase(id)
+	if id.begins_with("mag_"):  # магазин: выбрасывается один, предмет остаётся, пока есть запасные
+		var cal := id.substr(4)
+		owner_p.mags[cal] = maxi(int(owner_p.mags.get(cal, 0)) - 1, 0)
+		display_name = WeaponData.mag_name(cal)
+		if int(owner_p.mags[cal]) <= 0:
+			owner_p.inventory.erase(id)
+	else:
+		owner_p.inventory.erase(id)
 	var hero := _active_hero()
 	var drop_pos: Vector2 = hero.global_position if hero != null else owner_p.global_position
 	drop_pos += Vector2(14.0 * (hero.facing if hero != null else 1.0), 0.0)

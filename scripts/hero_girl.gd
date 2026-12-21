@@ -23,7 +23,7 @@ var _gun := Sprite2D.new()
 func _ready() -> void:
 	if not ResourceLoader.exists("res://assets/sprites/%s_%s.png" % [hero, outfit]):
 		outfit = "base"  # у героя нет этого костюма
-	var sc := 0.225 if hero == "girl" else 0.25
+	var sc := 0.25  # рост девушки уравнен с парнем (было 0.225/0.25 — девушка была ниже)
 	_sprite.scale = Vector2(sc, sc)
 	_sprite.offset = Vector2(0, -138)
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

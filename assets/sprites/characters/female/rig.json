@@ -1,144 +1,77 @@
 {
-  "canvas": [
-    256,
-    256
+ "canvas": [
+  210,
+  176
+ ],
+ "height": 128,
+ "feet": [
+  105,
+  152
+ ],
+ "pivots": {
+  "UpperArmBack": [
+   71,
+   65
   ],
-  "feet": [
-    128,
-    250
+  "ForearmBack": [
+   68,
+   79
   ],
-  "pivots": {
-    "side": {
-      "Hip": [
-        132,
-        134
-      ],
-      "Chest": [
-        136,
-        98
-      ],
-      "Head": [
-        136,
-        62
-      ],
-      "HairBack": [
-        122,
-        34
-      ],
-      "UpperArmFront": [
-        122,
-        78
-      ],
-      "ForearmFront": [
-        116,
-        108
-      ],
-      "HandFront": [
-        114,
-        140
-      ],
-      "UpperArmBack": [
-        156,
-        100
-      ],
-      "ForearmBack": [
-        164,
-        120
-      ],
-      "HandBack": [
-        170,
-        140
-      ],
-      "ThighFront": [
-        122,
-        144
-      ],
-      "ShinFront": [
-        118,
-        186
-      ],
-      "FootFront": [
-        110,
-        240
-      ],
-      "ThighBack": [
-        146,
-        144
-      ],
-      "ShinBack": [
-        150,
-        186
-      ],
-      "FootBack": [
-        158,
-        240
-      ]
-    },
-    "back": {
-      "Hip": [
-        128,
-        134
-      ],
-      "Chest": [
-        128,
-        98
-      ],
-      "Head": [
-        128,
-        56
-      ],
-      "HairBack": [
-        128,
-        36
-      ],
-      "UpperArmFront": [
-        146,
-        76
-      ],
-      "ForearmFront": [
-        162,
-        56
-      ],
-      "HandFront": [
-        156,
-        28
-      ],
-      "UpperArmBack": [
-        110,
-        76
-      ],
-      "ForearmBack": [
-        94,
-        56
-      ],
-      "HandBack": [
-        100,
-        28
-      ],
-      "ThighFront": [
-        142,
-        146
-      ],
-      "ShinFront": [
-        144,
-        190
-      ],
-      "FootFront": [
-        148,
-        240
-      ],
-      "ThighBack": [
-        114,
-        146
-      ],
-      "ShinBack": [
-        112,
-        190
-      ],
-      "FootBack": [
-        108,
-        240
-      ]
-    }
-  }
+  "HandBack": [
+   70,
+   91
+  ],
+  "ThighBack": [
+   91,
+   98
+  ],
+  "ShinBack": [
+   82,
+   128
+  ],
+  "FootBack": [
+   79,
+   148
+  ],
+  "HairBack": [
+   95,
+   50
+  ],
+  "Hips": [
+   100,
+   96
+  ],
+  "Torso": [
+   99,
+   91
+  ],
+  "ThighFront": [
+   109,
+   98
+  ],
+  "ShinFront": [
+   119,
+   121
+  ],
+  "FootFront": [
+   123,
+   146
+  ],
+  "Head": [
+   101,
+   57
+  ],
+  "UpperArmFront": [
+   107,
+   61
+  ],
+  "ForearmFront": [
+   126,
+   64
+  ],
+  "HandFront": [
+   144,
+   61
+  ]
+ }
 }

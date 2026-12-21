@@ -14,6 +14,7 @@ func _ready() -> void:
 	_add(&"attack", [KEY_J])
 	_add(&"costume", [KEY_R])
 	_add(&"costume_cycle", [KEY_C])
+	_add(&"reload", [KEY_Q])  # перезарядка оружия
 	_add(&"inventory", [KEY_I])  # инвентарь
 	_add(&"debug_hurt", [KEY_T])    # тест: урон 10
 	_add(&"debug_power", [KEY_Y])   # тест: потратить 25 силы

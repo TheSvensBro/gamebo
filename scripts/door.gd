@@ -2,10 +2,10 @@ class_name Door
 extends Area2D
 # Дверь. Позиция узла = левый нижний угол двери (низ на полу).
 # ВСЕ двери открываются клавишей W (вверх), когда герой стоит рядом.
-# Три вида (создавать через Door.plain / Door.keycard / Door.computer):
+# Три вида (создавать через Door.plain / Door.keycard / Door.terminal):
 #   plain    — обычная (row 0): открывается по W; закрывается, когда герой отходит.
-#   keycard  — с читалкой (row 2): по W, если у героя есть нужная ключ-карта; потом остаётся открытой.
-#   computer — красная (row 1): ТОЛЬКО через компьютер (Terminal с тем же id); потом остаётся открытой.
+#   keycard  — со считывателем (row 2): по W, если у героя есть нужная ключ-карта; потом остаётся открытой.
+#   terminal — красная (row 1): ТОЛЬКО через назначенный ей терминал с тем же id; потом остаётся открытой.
 # Анимация 4 кадра из doors.png. Дверь не тёрдая: герой проходит мимо/сквозь неё и закрытой.
 
 const DOORS_PATH := "res://assets/sprites/doors.png"
@@ -13,10 +13,10 @@ const W := 64
 const H := 76
 const CELL_H := 80
 const OPEN_FPS := 8.0
-const SHOW_IDS := true     # показывать id над красными дверями (помогает сопоставлять с компьютерами)
+const SHOW_IDS := true     # показывать id над дверями (для проверки связи с терминалом)
 
 var row := 0
-var door_id := ""          # для компьютерных дверей: Terminal.target_id должен совпадать
+var door_id := ""          # для дверей с терминалом: Terminal.target_id должен совпадать
 var key_id := ""           # для дверей с ключ-картой
 var closes_behind := false # обычная дверь закрывается, когда герой отошёл
 var locked_text := "Заперто"
@@ -49,12 +49,12 @@ static func keycard(bottom_left: Vector2, key: String = "keycard") -> Door:
 	return d
 
 
-static func computer(bottom_left: Vector2, id: String) -> Door:
+static func terminal(bottom_left: Vector2, id: String) -> Door:
 	var d := Door.new()
 	d.position = bottom_left
 	d.row = 1
 	d.door_id = id
-	d.locked_text = "Заперто. Открывается с компьютера"
+	d.locked_text = "Заперто. Открывается через терминал"
 	return d
 
 
@@ -103,7 +103,7 @@ func _is_open_or_opening() -> bool:
 	return _target_open
 
 
-# Вызывается компьютером (Terminal) или при успешной попытке открыть
+# Вызывается терминалом (Terminal) или при успешной попытке открыть
 func unlock_and_open() -> void:
 	if _permanent:
 		return
@@ -139,7 +139,7 @@ func get_prompt(player: Player) -> String:
 	return "W — осмотреть дверь"
 
 
-func interact(player: Player) -> void:  # клавиша E тоже работает
+func interact(player: Player) -> void:  # вызывается по F из датчика взаимодействия
 	_try_open(player)
 
 

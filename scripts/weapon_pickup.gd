@@ -24,6 +24,9 @@ var _glow: GradientTexture2D  # мягкое размытое сияние (ра
 func _ready() -> void:
 	_base = position
 	_t = randf_range(0.0, TAU)  # разная фаза — предметы качаются не синхронно
+	var wd := WeaponData.get_data(weapon_id)
+	if not wd.is_empty():
+		display_name = wd.name  # единое имя из каталога (GK-17 Ember Stinger)
 	_glow = _make_glow(Color(0.3, 0.85, 1.0))  # сияние под цвет оружия — неоновый голубой
 	texture_filter = TEXTURE_FILTER_LINEAR  # гладкая графика объектов (без «пикселей»)
 	add_to_group("smooth")
@@ -76,8 +79,13 @@ func get_prompt(_player: Player) -> String:
 
 
 func interact(player: Player) -> void:
+	var before: int = player.ammo + (1 if player.chambered else 0)
 	player.equip_weapon(weapon_id, display_name)
-	get_tree().call_group("hud", "show_message", "Поднято: " + display_name)
+	var msg := "Поднято: " + display_name
+	if not WeaponData.get_data(weapon_id).is_empty():
+		var after: int = player.ammo + (1 if player.chambered else 0)
+		msg += "  (+%d патронов, всего %d)" % [after - before if before > 0 else after, after]
+	get_tree().call_group("hud", "show_message", msg)
 	queue_free()
 
 

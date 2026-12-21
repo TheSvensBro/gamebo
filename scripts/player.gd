@@ -78,6 +78,14 @@ var _rig  # BaseCharacter или hero_girl.gd (запечённые кадры) 
 var weapon: String = ""  # "" = без оружия
 var weapon_name: String = ""
 var _shot_count := 0
+# --- патроны (правила оружия — scripts/weapon_data.gd) ---
+var ammo := 0            # патроны в магазине
+var chambered := false   # +1 патрон уже в стволе
+var mags := {}           # калибр -> запасные магазины (вторая цифра счётчика «17/5»)
+var weapon_counts := {}  # id ствола -> сколько штук поднято (в рюкзаке «ствол ×2»)
+var _fire_cd := 0.0
+var _reload_left := 0.0
+var _reload_total := 0.0
 var active := true  # активен ли герой (им управляет игрок); переключает hero_switch.gd
 var actions_enabled := true  # кнопки действий (выстрел/удар/F/R): выкл., пока открыто «колесо»
 var teleport_cooldown := 0.0  # пауза между проходами в двери (защита от «пинг-понга»)
@@ -97,7 +105,7 @@ var _step_accum := 0.0
 func _ready() -> void:
 	add_to_group("players")
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 32  # мир + враги
 
 	var body_shape := CollisionShape2D.new()
 	var body_rect := RectangleShape2D.new()
@@ -130,7 +138,12 @@ func _ready() -> void:
 	_interact_sensor.add_child(interact_shape)
 	add_child(_interact_sensor)
 
-	if ResourceLoader.exists("res://assets/sprites/%s_base.png" % hero):
+	if ResourceLoader.exists("res://assets/sprites/puppet/%s/torso.png" % hero):
+		_rig = load("res://scripts/puppet_rig.gd").new()  # составная марионетка (убрать папку puppet/<hero> = старый метод)
+		_rig.hero = hero
+	elif hero == "girl":
+		_rig = load("res://scripts/girl_mesh_rig.gd").new()  # МЯГКАЯ сетка (Polygon2D+Skeleton2D, без швов при сильных поворотах)
+	elif ResourceLoader.exists("res://assets/sprites/%s_base.png" % hero):
 		_rig = load("res://scripts/hero_girl.gd").new()  # запечённые кадры: 24 кадра бега @30fps
 		_rig.hero = hero
 	else:  # запасной вариант: костной BaseCharacter
@@ -209,6 +222,7 @@ func _physics_process(delta: float) -> void:
 			heal(10.0)
 	teleport_cooldown = maxf(teleport_cooldown - delta, 0.0)
 	_bark_cooldown = maxf(_bark_cooldown - delta, 0.0)
+	_weapon_tick(delta)
 	if active and actions_enabled and Input.is_action_just_pressed("costume"):
 		_rig.toggle_outfit()
 	if active and actions_enabled and Input.is_action_just_pressed("costume_cycle"):
@@ -218,7 +232,7 @@ func _physics_process(delta: float) -> void:
 			_rig.toggle_outfit()
 	if active and actions_enabled and Input.is_action_just_pressed("attack") and is_on_floor():
 		_rig.play(&"attack_punch")
-	if active and actions_enabled and weapon != "" and Input.is_action_just_pressed("shoot"):
+	if active and actions_enabled and weapon != "" and Input.is_action_pressed("shoot"):  # зажатая кнопка = очередь, темп задаёт пауза оружия
 		_shoot()
 
 	var dir := 0.0
@@ -392,23 +406,107 @@ func appearance_for_preview() -> String:
 
 
 func equip_weapon(id: String, name_: String) -> void:
+	var had_before: bool = weapon == id  # такой же ствол уже в руках — патроны нового складываются с текущими
 	weapon = id
 	weapon_name = name_
+	weapon_counts[id] = int(weapon_counts.get(id, 0)) + 1
+	var wd := WeaponData.get_data(id)
+	if not wd.is_empty():  # каждый подъём: случайные патроны (от 3 до полного) и 50/50 патрон в стволе
+		var roll := WeaponData.roll_ammo(wd)
+		if had_before:
+			ammo += int(roll.ammo) + (1 if roll.chambered else 0)  # плюсуются к текущим
+		else:
+			ammo = roll.ammo
+			chambered = roll.chambered
+		_reload_left = 0.0
+		_fire_cd = 0.0
 	_rig.equip_weapon(id)
 	get_tree().call_group("crosshair", "show_crosshair")
 
 
 func _shoot() -> void:
+	var wd := WeaponData.get_data(weapon)
+	if _fire_cd > 0.0 or _reload_left > 0.0:
+		return
+	var dmg: float = Bullet.DAMAGE
+	var is_homing := false
 	_shot_count += 1
-	var is_homing: bool = _shot_count % 5 == 0
+	if wd.is_empty():  # оружие без данных: старое поведение
+		is_homing = _shot_count % 5 == 0
+	else:
+		if ammo + (1 if chambered else 0) <= 0:
+			_fire_cd = 0.3
+			if int(mags.get(wd.caliber, 0)) > 0:
+				_start_reload(wd)
+			else:
+				get_tree().call_group("hud", "show_message", "Нет патронов! Найди магазин " + String(wd.caliber), Color(1.0, 0.5, 0.4))
+			_shot_count -= 1
+			return
+		if chambered:
+			chambered = false
+		else:
+			ammo -= 1
+		_fire_cd = WeaponData.rand_range_arr(wd.fire_delay)
+		var sp: Dictionary = wd.get("special", {})
+		is_homing = sp.get("type", "") == "homing" and _shot_count % int(sp.every) == 0
+		var rng: Array = sp.damage if is_homing else wd.damage
+		dmg = float(randi_range(int(rng[0]), int(rng[1])))
 	var muzzle := global_position + Vector2(facing * MUZZLE_OFFSET.x, MUZZLE_OFFSET.y)
 	var aim := get_global_mouse_position() - muzzle
 	if aim.length() < 1.0:
 		aim = Vector2(facing, 0.0)
-	var b := Bullet.create(muzzle, aim.normalized(), is_homing, self)
+	var b := Bullet.create(muzzle, aim.normalized(), is_homing, self, dmg)
 	get_parent().add_child(b)
+	if not wd.is_empty() and ammo + (1 if chambered else 0) <= 0 and int(mags.get(wd.caliber, 0)) > 0:
+		_start_reload(wd)  # пустой магазин — автоперезарядка
+
+
+# Таймеры оружия: пауза между выстрелами, перезарядка (Q)
+func _weapon_tick(delta: float) -> void:
+	_fire_cd = maxf(_fire_cd - delta, 0.0)
+	if _reload_left > 0.0:
+		_reload_left -= delta
+		if _reload_left <= 0.0:
+			_finish_reload()
+		return
+	var wd := WeaponData.get_data(weapon)
+	if wd.is_empty() or not active or not actions_enabled:
+		return
+	if Input.is_action_just_pressed("reload") and ammo < int(wd.mag_size) and int(mags.get(wd.caliber, 0)) > 0:
+		_start_reload(wd)
+
+
+func _start_reload(wd: Dictionary) -> void:
+	if _reload_left > 0.0 or int(mags.get(wd.caliber, 0)) <= 0:
+		return
+	_reload_total = WeaponData.rand_range_arr(wd.reload)
+	_reload_left = _reload_total
+
+
+func _finish_reload() -> void:
+	var wd := WeaponData.get_data(weapon)
+	if wd.is_empty():
+		return
+	var cal: String = wd.caliber
+	if int(mags.get(cal, 0)) <= 0:
+		return
+	mags[cal] = int(mags[cal]) - 1
+	ammo = maxi(ammo, int(wd.mag_size))  # старый магазин выбрасывается (остаток не возвращается)
+	if int(mags[cal]) <= 0:
+		inventory.erase(WeaponData.mag_id(cal))
+
+
+func is_reloading() -> bool:
+	return _reload_left > 0.0
+
+
+func reload_progress() -> float:
+	return 1.0 - _reload_left / maxf(_reload_total, 0.01)
 
 
 func add_item(id: String) -> void:
+	if id.begins_with("mag_"):  # магазины копятся: счётчик в инвентаре и вторая цифра «17/5»
+		var cal := id.substr(4)
+		mags[cal] = int(mags.get(cal, 0)) + 1
 	if not inventory.has(id):
 		inventory.append(id)
