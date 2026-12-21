@@ -53,6 +53,9 @@ func _ready() -> void:
 	for mag_x in [170, 380, 520, 850, 990, 1100]:
 		add_child(Pickup.create(Vector2(mag_x, FLOOR_Y), "mag_9mm", "Магазин 9mm"))
 	add_child(Pickup.create(Vector2(660, 160), "mag_9mm", "Магазин 9mm"))
+	# ТЕСТ: ещё два пистолета — проверить, что патроны плюсуются, а в рюкзаке ствол ×2, ×3
+	add_child(WeaponPickup.create(Vector2(260, FLOOR_Y), "cyber_pistol", "GK-17 Ember Stinger"))
+	add_child(WeaponPickup.create(Vector2(760, FLOOR_Y), "cyber_pistol", "GK-17 Ember Stinger"))
 
 	# Оружие на полу (три пистолета: у старта, у девушки на платформе, в комнате)
 	add_child(WeaponPickup.create(Vector2(300, FLOOR_Y), "cyber_pistol", "Нейробластер «Vector»"))
