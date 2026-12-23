@@ -41,7 +41,7 @@ func _draw() -> void:
 	draw_style_box(_style, Rect2(0, 0, W, H))
 	var font := ThemeDB.fallback_font
 	var cal := String(d.caliber)
-	var mags := int(_hero.mags.get(cal, 0))
+	var mags: int = _hero.mag_count(cal)
 	draw_string(font, Vector2(6, 9), String(d.name).get_slice(" ", 0) + "  " + cal, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(0.55, 0.7, 0.85))
 	if _hero.is_reloading():
 		draw_string(font, Vector2(6, 22), "ПЕРЕЗАРЯДКА", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.8, 0.3))

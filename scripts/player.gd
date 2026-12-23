@@ -83,6 +83,7 @@ var ammo := 0            # патроны в магазине
 var chambered := false   # +1 патрон уже в стволе
 var mags := {}           # калибр -> запасные магазины (вторая цифра счётчика «17/5»)
 var weapon_counts := {}  # id ствола -> сколько штук поднято (в рюкзаке «ствол ×2»)
+var partial_mags := {}   # калибр -> [патронов в каждом НЕПОЛНОМ запасном магазине] (остатки поднятых стволов, старые магазины)
 var _fire_cd := 0.0
 var _reload_left := 0.0
 var _reload_total := 0.0
@@ -138,13 +139,8 @@ func _ready() -> void:
 	_interact_sensor.add_child(interact_shape)
 	add_child(_interact_sensor)
 
-	if ResourceLoader.exists("res://assets/sprites/puppet/%s/torso.png" % hero):
-		_rig = load("res://scripts/puppet_rig.gd").new()  # составная марионетка (убрать папку puppet/<hero> = старый метод)
-		_rig.hero = hero
-	elif hero == "girl":
-		_rig = load("res://scripts/girl_mesh_rig.gd").new()  # МЯГКАЯ сетка (Polygon2D+Skeleton2D, без швов при сильных поворотах)
-	elif ResourceLoader.exists("res://assets/sprites/%s_base.png" % hero):
-		_rig = load("res://scripts/hero_girl.gd").new()  # запечённые кадры: 24 кадра бега @30fps
+	if ResourceLoader.exists("res://assets/sprites/%s_base.png" % hero):
+		_rig = load("res://scripts/hero_girl.gd").new()  # запечённые кадры (boy_base / girl_base + костюм tactical): idle/run/jump/attack_punch/pickup
 		_rig.hero = hero
 	else:  # запасной вариант: костной BaseCharacter
 		_rig = (load(RIG_SCENE) as PackedScene).instantiate()
@@ -413,8 +409,11 @@ func equip_weapon(id: String, name_: String) -> void:
 	var wd := WeaponData.get_data(id)
 	if not wd.is_empty():  # каждый подъём: случайные патроны (от 3 до полного) и 50/50 патрон в стволе
 		var roll := WeaponData.roll_ammo(wd)
-		if had_before:
-			ammo += int(roll.ammo) + (1 if roll.chambered else 0)  # плюсуются к текущим
+		if had_before:  # добавляется до полного магазина, остаток уходит в новый (неполный) магазин
+			var extra: int = int(roll.ammo) + (1 if roll.chambered else 0)
+			var fill: int = mini(extra, int(wd.mag_size) - ammo)
+			ammo += fill
+			_store_mag(String(wd.caliber), extra - fill)
 		else:
 			ammo = roll.ammo
 			chambered = roll.chambered
@@ -436,7 +435,7 @@ func _shoot() -> void:
 	else:
 		if ammo + (1 if chambered else 0) <= 0:
 			_fire_cd = 0.3
-			if int(mags.get(wd.caliber, 0)) > 0:
+			if mag_count(wd.caliber) > 0:
 				_start_reload(wd)
 			else:
 				get_tree().call_group("hud", "show_message", "Нет патронов! Найди магазин " + String(wd.caliber), Color(1.0, 0.5, 0.4))
@@ -457,7 +456,7 @@ func _shoot() -> void:
 		aim = Vector2(facing, 0.0)
 	var b := Bullet.create(muzzle, aim.normalized(), is_homing, self, dmg)
 	get_parent().add_child(b)
-	if not wd.is_empty() and ammo + (1 if chambered else 0) <= 0 and int(mags.get(wd.caliber, 0)) > 0:
+	if not wd.is_empty() and ammo + (1 if chambered else 0) <= 0 and mag_count(wd.caliber) > 0:
 		_start_reload(wd)  # пустой магазин — автоперезарядка
 
 
@@ -472,12 +471,12 @@ func _weapon_tick(delta: float) -> void:
 	var wd := WeaponData.get_data(weapon)
 	if wd.is_empty() or not active or not actions_enabled:
 		return
-	if Input.is_action_just_pressed("reload") and ammo < int(wd.mag_size) and int(mags.get(wd.caliber, 0)) > 0:
+	if Input.is_action_just_pressed("reload") and ammo < int(wd.mag_size) and mag_count(wd.caliber) > 0:
 		_start_reload(wd)
 
 
 func _start_reload(wd: Dictionary) -> void:
-	if _reload_left > 0.0 or int(mags.get(wd.caliber, 0)) <= 0:
+	if _reload_left > 0.0 or mag_count(wd.caliber) <= 0:
 		return
 	_reload_total = WeaponData.rand_range_arr(wd.reload)
 	_reload_left = _reload_total
@@ -488,12 +487,43 @@ func _finish_reload() -> void:
 	if wd.is_empty():
 		return
 	var cal: String = wd.caliber
-	if int(mags.get(cal, 0)) <= 0:
+	if mag_count(cal) <= 0:
 		return
-	mags[cal] = int(mags[cal]) - 1
-	ammo = maxi(ammo, int(wd.mag_size))  # старый магазин выбрасывается (остаток не возвращается)
-	if int(mags[cal]) <= 0:
+	var rounds: int
+	if int(mags.get(cal, 0)) > 0:  # сначала полные магазины, потом самый полный из неполных
+		mags[cal] = int(mags[cal]) - 1
+		rounds = int(wd.mag_size)
+	else:
+		var part: Array = partial_mags[cal]
+		rounds = int(part.max())
+		part.erase(rounds)
+	var old := ammo  # тактическая перезарядка: старый магазин с остатком возвращается в запас
+	ammo = rounds
+	_store_mag(cal, old)
+	if mag_count(cal) <= 0:
 		inventory.erase(WeaponData.mag_id(cal))
+
+
+# Всего запасных магазинов (полные + неполные) — вторая цифра счётчика
+func mag_count(cal: String) -> int:
+	var part: Array = partial_mags.get(cal, [])
+	return int(mags.get(cal, 0)) + part.size()
+
+
+# Кладёт патроны в запас: полный магазин или неполный (если патронов меньше размера)
+func _store_mag(cal: String, rounds: int) -> void:
+	if rounds <= 0:
+		return
+	var size: int = int(WeaponData.DATA.values().filter(func(d): return d.caliber == cal)[0].mag_size)
+	if rounds >= size:
+		mags[cal] = int(mags.get(cal, 0)) + 1
+	else:
+		var part: Array = partial_mags.get(cal, [])
+		part.append(rounds)
+		partial_mags[cal] = part
+	var id := WeaponData.mag_id(cal)
+	if not inventory.has(id):
+		inventory.append(id)
 
 
 func is_reloading() -> bool:

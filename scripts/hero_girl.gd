@@ -20,8 +20,18 @@ var _sprite := AnimatedSprite2D.new()
 var _gun := Sprite2D.new()
 
 
+func _sheet_path(outfit_name: String) -> String:
+	var primary := "res://assets/sprites/%s_%s.png" % [hero, outfit_name]
+	if ResourceLoader.exists(primary):
+		return primary
+	var old_dir := "res://assets/sprites/_unused/old_girl/%s_%s.png" % [hero, outfit_name]
+	if ResourceLoader.exists(old_dir):
+		return old_dir
+	return ""
+
+
 func _ready() -> void:
-	if not ResourceLoader.exists("res://assets/sprites/%s_%s.png" % [hero, outfit]):
+	if _sheet_path(outfit) == "":
 		outfit = "base"  # у героя нет этого костюма
 	var sc := 0.25  # рост девушки уравнен с парнем (было 0.225/0.25 — девушка была ниже)
 	_sprite.scale = Vector2(sc, sc)
@@ -42,7 +52,7 @@ func _ready() -> void:
 
 func toggle_outfit() -> void:
 	var next := "tactical" if outfit == "base" else "base"
-	if ResourceLoader.exists("res://assets/sprites/%s_%s.png" % [hero, next]):
+	if _sheet_path(next) != "":
 		outfit = next
 		_load_frames()
 
@@ -79,7 +89,7 @@ func _place_gun() -> void:
 
 
 func _load_frames() -> void:
-	var sheet: Texture2D = load("res://assets/sprites/%s_%s.png" % [hero, outfit])
+	var sheet: Texture2D = load(_sheet_path(outfit))
 	var frames := SpriteFrames.new()
 	for anim in ANIMS:
 		var a: Array = ANIMS[anim]

@@ -269,7 +269,7 @@ func _refresh() -> void:
 	owned_ids.sort()
 	var sig: Array = owned_ids.duplicate()
 	for p in get_tree().get_nodes_in_group("players"):
-		sig.append(str(p.mags) + str(p.weapon_counts))  # сменилось число магазинов/стволов — пересборка сетки
+		sig.append(str(p.mags) + str(p.partial_mags) + str(p.weapon_counts))  # сменилось число магазинов/стволов — пересборка сетки
 	if sig == _last_owned:
 		return  # рюкзак не менялся — сетку не трогаем (не дёргаем кнопки под курсором)
 	_last_owned = sig
@@ -325,7 +325,7 @@ func _weapon_total(wid: String) -> int:
 func _mag_total(cal: String) -> int:
 	var n := 0
 	for p in get_tree().get_nodes_in_group("players"):
-		n += int(p.mags.get(cal, 0))
+		n += int(p.mag_count(cal))
 	return n
 
 
@@ -339,7 +339,17 @@ func _tip_text(id: String) -> String:
 		return WeaponData.tooltip(wid, line)
 	if id.begins_with("mag_"):
 		var cal := id.substr(4)
-		return "[b][color=#ffd27a]%s[/color][/b]\n[color=#8fa8c0]Боеприпасы · %s[/color]\n\nЗапасной магазин. Перезарядка — клавиша Q.\nВ рюкзаке: %d" % [WeaponData.mag_name(cal), cal, _mag_total(cal)]
+		var full := 0
+		var parts: Array = []
+		for p in get_tree().get_nodes_in_group("players"):
+			full += int(p.mags.get(cal, 0))
+			parts.append_array(p.partial_mags.get(cal, []))
+		var detail := "Полных: %d" % full
+		if not parts.is_empty():
+			parts.sort()
+			parts.reverse()
+			detail += "   Неполных: %d (%s патр.)" % [parts.size(), ", ".join(parts.map(func(r): return str(r)))]
+		return "[b][color=#ffd27a]%s[/color][/b]\n[color=#8fa8c0]Боеприпасы · %s[/color]\n\nЗапасные магазины. Перезарядка — клавиша Q (сначала полные, старый магазин с остатком возвращается в запас).\n%s" % [WeaponData.mag_name(cal), cal, detail]
 	return ""
 
 
@@ -390,11 +400,14 @@ func _on_drop(id: String, display_name: String) -> void:
 			break
 	if owner_p == null:
 		return
-	if id.begins_with("mag_"):  # магазин: выбрасывается один, предмет остаётся, пока есть запасные
+	if id.begins_with("mag_"):  # магазин: выбрасывается один ПОЛНЫЙ (неполные остаются в запасе)
 		var cal := id.substr(4)
+		if int(owner_p.mags.get(cal, 0)) <= 0:
+			get_tree().call_group("hud", "show_message", "Неполный магазин выбросить нельзя", Color(1.0, 0.6, 0.4))
+			return
 		owner_p.mags[cal] = maxi(int(owner_p.mags.get(cal, 0)) - 1, 0)
 		display_name = WeaponData.mag_name(cal)
-		if int(owner_p.mags[cal]) <= 0:
+		if owner_p.mag_count(cal) <= 0:
 			owner_p.inventory.erase(id)
 	else:
 		owner_p.inventory.erase(id)
