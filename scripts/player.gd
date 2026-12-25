@@ -84,6 +84,9 @@ var chambered := false   # +1 патрон уже в стволе
 var mags := {}           # калибр -> запасные магазины (вторая цифра счётчика «17/5»)
 var weapon_counts := {}  # id ствола -> сколько штук поднято (в рюкзаке «ствол ×2»)
 var partial_mags := {}   # калибр -> [патронов в каждом НЕПОЛНОМ запасном магазине] (остатки поднятых стволов, старые магазины)
+# Патроны УБРАННЫХ стволов: id -> {"ammo", "chambered", "shots"}. У ствола в руках они лежат в ammo/chambered.
+var weapon_states := {}
+var _wait_shoot_release := false  # ЛКМ, нажатая в меню, не должна стрелять после его закрытия
 var _fire_cd := 0.0
 var _reload_left := 0.0
 var _reload_total := 0.0
@@ -164,6 +167,8 @@ func set_active(v: bool) -> void:
 
 func set_actions_enabled(v: bool) -> void:
 	actions_enabled = v
+	if v and Input.is_action_pressed("shoot"):
+		_wait_shoot_release = true
 
 
 func set_home(pos: Vector2) -> void:
@@ -228,7 +233,9 @@ func _physics_process(delta: float) -> void:
 			_rig.toggle_outfit()
 	if active and actions_enabled and Input.is_action_just_pressed("attack") and is_on_floor():
 		_rig.play(&"attack_punch")
-	if active and actions_enabled and weapon != "" and Input.is_action_pressed("shoot"):  # зажатая кнопка = очередь, темп задаёт пауза оружия
+	if _wait_shoot_release and not Input.is_action_pressed("shoot"):
+		_wait_shoot_release = false
+	if active and actions_enabled and not _wait_shoot_release and weapon != "" and Input.is_action_pressed("shoot"):  # зажатая кнопка = очередь, темп задаёт пауза оружия
 		_shoot()
 
 	var dir := 0.0
@@ -402,7 +409,10 @@ func appearance_for_preview() -> String:
 
 
 func equip_weapon(id: String, name_: String) -> void:
-	var had_before: bool = weapon == id  # такой же ствол уже в руках — патроны нового складываются с текущими
+	var had_before: bool = weapon_counts.has(id)  # такой ствол уже есть (в руках или убран) — патроны складываются
+	if weapon != id:
+		_stash_weapon()
+		_restore_weapon(id)
 	weapon = id
 	weapon_name = name_
 	weapon_counts[id] = int(weapon_counts.get(id, 0)) + 1
@@ -417,10 +427,48 @@ func equip_weapon(id: String, name_: String) -> void:
 		else:
 			ammo = roll.ammo
 			chambered = roll.chambered
+			_shot_count = 0
 		_reload_left = 0.0
 		_fire_cd = 0.0
 	_rig.equip_weapon(id)
 	get_tree().call_group("crosshair", "show_crosshair")
+
+
+# Взять в руки УЖЕ поднятый ствол (колесо оружия). Патроны каждого ствола сохраняются.
+func select_weapon(id: String) -> bool:
+	if not weapon_counts.has(id):
+		return false
+	if weapon == id:
+		return true
+	_stash_weapon()
+	_restore_weapon(id)
+	weapon = id
+	weapon_name = String(WeaponData.get_data(id).get("name", id))
+	_reload_left = 0.0  # перезарядка убранного ствола прерывается, магазины не тратятся
+	_fire_cd = maxf(_fire_cd, 0.25)  # время достать оружие
+	_rig.equip_weapon(id)
+	get_tree().call_group("crosshair", "show_crosshair")
+	return true
+
+
+# Патроны любого своего ствола (в руках или убранного)
+func weapon_ammo(id: String) -> Dictionary:
+	if id == weapon:
+		return {"ammo": ammo, "chambered": chambered}
+	return weapon_states.get(id, {"ammo": 0, "chambered": false})
+
+
+func _stash_weapon() -> void:
+	if weapon != "":
+		weapon_states[weapon] = {"ammo": ammo, "chambered": chambered, "shots": _shot_count}
+
+
+func _restore_weapon(id: String) -> void:
+	var state: Dictionary = weapon_states.get(id, {})
+	ammo = int(state.get("ammo", 0))
+	chambered = bool(state.get("chambered", false))
+	_shot_count = int(state.get("shots", 0))
+	weapon_states.erase(id)
 
 
 func _shoot() -> void:

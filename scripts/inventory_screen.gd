@@ -210,6 +210,8 @@ func _set_tab(i: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	if WeaponWheel.blocks_menu():
+		return  # пока открыто колесо оружия (держат E), I и Esc не действуют
 	if Input.is_action_just_pressed("inventory"):
 		_set_open(not _opened)
 	elif _opened and Input.is_action_just_pressed("menu"):

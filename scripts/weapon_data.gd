@@ -10,7 +10,20 @@ extends RefCounted
 #    У других стволов НЕТ самонаведения — для каждого придумывается своя механика.
 # Новый ствол = новая запись в DATA (калибр и характеристики задаёт автор).
 
-const DATA := {
+# 8 долей колеса оружия (weapon_wheel.gd), по часовой стрелке от верха.
+# kind = поле "kind" у ствола. Новый ствол с таким kind сам попадёт в свою долю.
+static var CATEGORIES: Array = [
+	{"kind": "Пистолет", "title": "ПИСТОЛЕТЫ"},
+	{"kind": "Пистолет-пулемёт", "title": "ПИСТОЛЕТЫ-\nПУЛЕМЁТЫ"},
+	{"kind": "Штурмовая винтовка", "title": "ШТУРМОВЫЕ\nВИНТОВКИ"},
+	{"kind": "Дробовик", "title": "ДРОБОВИКИ"},
+	{"kind": "Снайперская винтовка", "title": "СНАЙПЕРСКИЕ\nВИНТОВКИ"},
+	{"kind": "Тяжёлое оружие", "title": "ТЯЖЁЛОЕ\nОРУЖИЕ"},
+	{"kind": "Энергетическое оружие", "title": "ЭНЕРГЕТИ-\nЧЕСКОЕ"},
+	{"kind": "Холодное оружие", "title": "ХОЛОДНОЕ\nОРУЖИЕ"},
+]
+
+static var DATA := {
 	"cyber_pistol": {
 		"name": "GK-17 Ember Stinger", "kind": "Пистолет", "caliber": "9mm",
 		"mag_size": 17, "min_ammo": 3, "chamber_chance": 0.5,
@@ -23,6 +36,17 @@ const DATA := {
 
 static func get_data(id: String) -> Dictionary:
 	return DATA.get(id, {})
+
+
+# Категории для колеса: перечисленные в CATEGORIES + типы из DATA, которых там ещё нет (дадут лишнюю долю)
+static func categories() -> Array:
+	var result: Array = CATEGORIES.duplicate()
+	var known: Array = result.map(func(c): return c.kind)
+	for d in DATA.values():
+		if not known.has(d.kind):
+			known.append(d.kind)
+			result.append({"kind": d.kind, "title": String(d.kind).to_upper()})
+	return result
 
 
 static func mag_id(caliber: String) -> String:

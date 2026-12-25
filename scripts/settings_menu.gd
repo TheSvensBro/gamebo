@@ -127,7 +127,7 @@ func _add_row(v: VBoxContainer, label: String) -> void:
 
 
 func _process(_delta: float) -> void:
-	if Input.is_action_just_pressed("menu"):
+	if Input.is_action_just_pressed("menu") and not WeaponWheel.blocks_menu():  # пока открыто колесо оружия (держат E), Esc не действует
 		_set_open(not _opened)
 	if not _opened:
 		return

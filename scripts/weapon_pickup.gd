@@ -79,7 +79,8 @@ func get_prompt(_player: Player) -> String:
 
 
 func interact(player: Player) -> void:
-	var before: int = player.ammo + (1 if player.chambered else 0)
+	var old: Dictionary = player.weapon_ammo(weapon_id)  # патроны именно этого ствола, а не того, что в руках
+	var before: int = int(old.ammo) + (1 if old.chambered else 0)
 	player.equip_weapon(weapon_id, display_name)
 	var msg := "Поднято: " + display_name
 	if not WeaponData.get_data(weapon_id).is_empty():

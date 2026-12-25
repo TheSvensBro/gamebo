@@ -40,7 +40,12 @@ func setup(list: Array) -> void:
 	heroes = list
 
 
+func is_busy() -> bool:
+	return _wheel_open or _flying
+
+
 func _ready() -> void:
+	add_to_group("hero_switch")
 	camera = Camera2D.new()
 	camera.position_smoothing_enabled = false  # без сглаживания — мир чёткий (снап в _snap_camera)
 	add_child(camera)
@@ -73,7 +78,7 @@ func _process(_delta: float) -> void:
 			_pending_switch = true
 		return
 	_snap_camera()
-	if Input.is_action_just_pressed("switch_character"):
+	if Input.is_action_just_pressed("switch_character") and not WeaponWheel.blocks_menu():
 		_hold_start = Time.get_ticks_msec()
 		_wheel_pick = (_index + 1) % heroes.size()
 		_open_wheel()

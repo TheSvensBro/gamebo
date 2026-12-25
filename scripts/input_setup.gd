@@ -19,6 +19,9 @@ func _ready() -> void:
 	_add(&"debug_hurt", [KEY_T])    # тест: урон 10
 	_add(&"debug_power", [KEY_Y])   # тест: потратить 25 силы
 	_add(&"debug_heal", [KEY_U])    # тест: вылечить 10
+	_add(&"weapon_wheel", [KEY_E])  # колесо оружия: держать — открыто, отпустить — взять
+	_add_mouse(&"weapon_next", MOUSE_BUTTON_WHEEL_DOWN)  # в колесе: следующий ствол категории
+	_add_mouse(&"weapon_prev", MOUSE_BUTTON_WHEEL_UP)    # в колесе: предыдущий ствол категории
 	_add_mouse(&"shoot", MOUSE_BUTTON_LEFT)
 	_add_mouse(&"wheel_confirm", MOUSE_BUTTON_LEFT)  # ЛКМ в «колесе» героев = подтвердить выбор
 

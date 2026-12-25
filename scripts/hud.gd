@@ -27,6 +27,7 @@ func _ready() -> void:
 	_msg = _make_label(24.0)
 	add_child(StatusPanel.new())
 	add_child(InventoryScreen.new())
+	add_child(WeaponWheel.new())  # колесо выбора оружия (E)
 	add_child(AmmoCounter.new())  # счётчик патронов «17+1 | магазины» (виден, пока у героя есть ствол)
 	_sub_bg = ColorRect.new()
 	_sub_bg.color = Color(0, 0, 0, 0.4)
