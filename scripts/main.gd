@@ -55,8 +55,8 @@ func _ready() -> void:
 	add_child(Pickup.create(Vector2(660, 160), "mag_9mm", "Магазин 9mm"))
 
 	# Оружие на полу (три пистолета: у старта, у девушки на платформе, в комнате)
-	add_child(WeaponPickup.create(Vector2(300, FLOOR_Y), "cyber_pistol", "Нейробластер «Vector»"))
-	add_child(WeaponPickup.create(Vector2(600, 160), "cyber_pistol", "Нейробластер «Vector»"))
+	add_child(WeaponPickup.create(Vector2(300, FLOOR_Y), "cyber_pistol", "GK-17 Ember Stinger"))
+	add_child(WeaponPickup.create(Vector2(600, 160), "cyber_pistol", "GK-17 Ember Stinger"))
 
 	# Временный патрульный противник для проверки попаданий и каждой пятой самонаводящейся пули.
 	# Это тестовая заглушка: пока не стреляет и не задаёт окончательный тип врагов игры.
